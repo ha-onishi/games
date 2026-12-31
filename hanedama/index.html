@@ -47,20 +47,39 @@ button:disabled{opacity:.35;cursor:default}
 <div id="card"><div id="body"><h1>ハネダマ</h1><p>壁に跳ねる弾で、物陰から当てる。</p></div></div></main>
 
 <style>
-#pads{flex:none;height:clamp(160px,27vh,220px);display:flex;width:100%;max-width:760px;margin:0 auto;padding:6px 28px calc(22px + env(safe-area-inset-bottom,0px));gap:8px;align-items:stretch}
-.pad{flex:1;border:2px dashed rgba(42,29,12,.45);border-radius:16px;position:relative;touch-action:none;display:flex;align-items:flex-end;justify-content:center}
+#movepad{margin-top:52px}
+#pads{flex:none;height:clamp(170px,28vh,230px);display:flex;width:100%;max-width:760px;margin:0 auto;padding:6px 22px calc(22px + env(safe-area-inset-bottom,0px));align-items:stretch;justify-content:space-between;position:relative}
+.pad{flex:0 0 38%;border:2px dashed rgba(42,29,12,.45);border-radius:16px;position:relative;touch-action:none;display:flex;align-items:flex-end;justify-content:center}
 .pad span{font-size:13px;font-weight:700;padding-bottom:6px;pointer-events:none;text-align:center;line-height:1.3}
 .pad.on i{visibility:hidden}
-.stick{position:fixed;left:0;top:0;width:112px;height:112px;margin:-56px;border-radius:50%;border:3px solid var(--ink);background:rgba(255,250,240,.28);pointer-events:none;z-index:5}.stick[hidden]{display:none}
+.stick{position:fixed;left:0;top:0;width:96px;height:96px;margin:-48px;border-radius:50%;border:3px solid var(--ink);background:rgba(255,250,240,.28);pointer-events:none;z-index:5}.stick[hidden]{display:none}
 .stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--ink)}#aimstick i{background:var(--red);border:2px solid var(--ink)}#aimstick.off i{background:#fffaf0}
 .pad i{position:absolute;left:50%;top:44%;width:58px;height:58px;margin:-29px;border-radius:50%;background:var(--ink);opacity:.85;pointer-events:none}
 #aimpad i{background:var(--red);border:2px solid var(--ink);opacity:1}
-#mine{flex:none;width:58px;align-self:flex-end;height:58px;border-radius:50%;padding:0;font-size:14px;touch-action:none}
+#mine{position:absolute;left:10px;top:0;width:60px;height:52px;padding:0;font-size:14px;line-height:1.15;touch-action:none;z-index:2;background:linear-gradient(var(--red),var(--red)) bottom/100% 0 no-repeat var(--paper)}
+#mine.hold{animation:hold .3s linear forwards}@keyframes hold{to{background-size:100% 100%}}
 #keys{display:none;text-align:center;font-size:14px;font-weight:700;padding:8px 12px 12px;flex:none}
 @media(hover:hover) and (pointer:fine){#pads{display:none}#keys{display:block}}
 body.touch #pads{display:flex}body.touch #keys{display:none}
+.rot{display:none!important}
+@media(orientation:portrait){body.touch .rot{display:block!important}}
+@media(orientation:portrait) and (hover:none){.rot{display:block!important}}
+@media(orientation:portrait) and (max-height:760px){#card>div{padding:12px 18px}#card h1{font-size:36px}#card p{margin:4px 0 10px}#card .st{margin-top:10px}#card .row{margin-top:8px}#card small{margin-top:6px}}
+/* 横持ち：戦場は中央、親指は左右の余白。互いにも戦場にも重ならない */
+@media(orientation:landscape) and (max-height:560px){
+ body{--side:calc((100vw - 92.8vh)/2)}
+ #stage{position:absolute;inset:0}
+ #hud{position:fixed;left:0;top:0;width:var(--side);min-height:0;flex-wrap:wrap;gap:4px 10px;z-index:4;padding:8px 10px;margin:0}
+ #pause{position:fixed;right:10px;top:8px}
+ #pads{position:fixed;inset:auto 0 0 0;max-width:none;height:62vh;padding:0 10px 16px;pointer-events:none}
+ .pad{flex:0 0 calc(var(--side) - 26px)}#movepad{margin-top:60px}#mine{pointer-events:auto}
+ #keys{position:fixed;left:0;bottom:0;width:var(--side);text-align:left}
+ body:has(#card:not([hidden]):not(.pass)) #pads{visibility:hidden}
+ #card{padding:6px}#card>div{max-width:440px;padding:10px 18px}#card h1{font-size:32px}#card p{margin:4px 0 8px}#card .st{margin-top:8px}#card .row{margin-top:6px}#card small{margin-top:4px}
+ #card.pass>div{margin-top:5%}
+}
 </style>
-<div id="pads"><div class="pad" id="movepad"><i></i><span>動く</span></div><button id="mine">地雷</button><div class="pad" id="aimpad"><i></i><span>引いて離すと発射<br>中心に戻すと中止</span></div></div>
+<div id="pads"><button id="mine">地雷<br>長押し</button><div class="pad" id="movepad"><i></i><span>動く</span></div><div class="pad" id="aimpad"><i></i><span>引いて離すと発射<br>中心に戻すと中止</span></div></div>
 <div class="stick" id="movestick" hidden><i></i></div><div class="stick" id="aimstick" hidden><i></i></div>
 <div id="keys">WASD / 矢印で移動　マウスで狙ってクリックで発射　スペースで地雷　Escでメニュー</div>
 
@@ -145,7 +164,7 @@ const hide=()=>$('card').hidden=true;
 const GUIDE=['なし','壁まで','跳ねた先まで'];
 const opts=()=>`<div class="row"><button data-do="guide">照準線：${GUIDE[save.guide]}</button><button data-do="sound">音：${save.sound?'あり':'なし'}</button></div>`;
 function title(){state='title';load(0);hud();
-  show(`<h1>ハネダマ</h1><p>弾は壁で1回跳ねる。隠れたまま、当てろ。</p><button class="go" data-do="play" data-n="${Math.min(save.open,MAPS.length)-1}">${save.open>1?`ステージ${Math.min(save.open,MAPS.length)}から`:'はじめる'}</button><div class="st">${MAPS.map((_,i)=>`<button data-do="play" data-n="${i}" class="${save.gold[i]?'gold':''}" ${i<save.open?'':'disabled'} aria-label="ステージ${i+1}">${i+1}</button>`).join('')}</div><small>全部の敵を跳弾で倒すと金色になる</small>${opts()}`)}
+  show(`<h1>ハネダマ</h1><p>弾は壁で1回跳ねる。隠れたまま、当てろ。</p><button class="go" data-do="play" data-n="${Math.min(save.open,MAPS.length)-1}">${save.open>1?`ステージ${Math.min(save.open,MAPS.length)}から`:'はじめる'}</button><div class="st">${MAPS.map((_,i)=>`<button data-do="play" data-n="${i}" class="${save.gold[i]?'gold':''}" ${i<save.open?'':'disabled'} aria-label="ステージ${i+1}">${i+1}</button>`).join('')}</div><small>全部の敵を跳弾で倒すと金色になる</small><small class="rot"><b>スマホは横向きがおすすめ。親指がぶつからない。</b></small>${opts()}`)}
 function pause(){if(state==='play'||state==='intro')state='pause';else if(state!=='pause')return;
   show(`<h2>ひと休み</h2><div class="row"><button class="go" data-do="resume">つづける</button></div>${opts()}<div class="row"><button data-do="title">ステージ選択へ</button></div>`)}
 function clear(){
@@ -259,7 +278,7 @@ const world=e=>{const r=cv.getBoundingClientRect();aim.x=(e.clientX-r.left)/S-M;
 cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){aim.mode='mouse';world(e)}});
 cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;audio();e.preventDefault();world(e);aim.mode='mouse';if(live()){aimNow();fire(me,me.t)}});
 /* タッチ：上の帯より下は画面全体が操作面。左半分=移動、右半分=狙い。戦場にはみ出しても同じ指は同じ役目のまま */
-const REACH=44,DEAD=16;
+const REACH=36,AIMMAX=54,DEAD=14,HOLD=300;
 const role={
  move:{el:$('movestick'),pad:$('movepad'),id:null},
  aim:{el:$('aimstick'),pad:$('aimpad'),id:null}};
@@ -267,23 +286,26 @@ const showStick=(r,x,y)=>{r.el.hidden=false;r.pad.classList.add('on');r.el.style
 const drop=r=>{r.id=null;r.el.hidden=true;r.pad.classList.remove('on')};
 /* 上下左右から10度以内は、まっすぐに寄せる */
 const straight=(x,y)=>{const a=Math.atan2(y,x),n=Math.round(a/(PI/2))*PI/2,l=Math.min(1,Math.hypot(x,y)/REACH),b=Math.abs(wrap(a-n))<.175?n:a;return[Math.cos(b)*l,Math.sin(b)*l]};
+/* 地雷：左上のボタンを0.3秒押し続けたときだけ。指が動いたら、ただの移動になる */
+let holdT=0;const holdOff=()=>{clearTimeout(holdT);$('mine').classList.remove('hold')};
 function press(e){
   if(e.pointerType==='mouse'&&!e.target.closest('#pads'))return;
-  if(e.target.closest('button')||(!$('card').hidden&&!$('card').classList.contains('pass')))return;
-  audio();const k=e.clientX<innerWidth/2?'move':'aim',r=role[k];
+  const onMine=e.target.closest('#mine');if((e.target.closest('button')&&!onMine)||(!$('card').hidden&&!$('card').classList.contains('pass')))return;
+  audio();const k=onMine||e.clientX<innerWidth/2?'move':'aim',r=role[k];
   r.id=e.pointerId;r.ox=e.clientX;r.oy=e.clientY;showStick(r,0,0); /* 新しい指を優先：前の指が離れた合図を取りこぼしても固まらない */
-  if(k==='move')mv.on=0;else{aim.mode='pad';aim.h=[];r.far=0;r.off=0;r.el.classList.remove('off')}}
+  if(k==='move'){mv.on=0;holdOff();if(onMine){$('mine').classList.add('hold');holdT=setTimeout(()=>{holdOff();if(live())lay(me)},HOLD)}}else{aim.mode='pad';aim.h=[];r.far=0;r.off=0;r.el.classList.remove('off')}}
 function slide(e){
   const r=role.move.id===e.pointerId?role.move:role.aim.id===e.pointerId?role.aim:null;if(!r)return;
   let x=e.clientX-r.ox,y=e.clientY-r.oy,l=Math.hypot(x,y);
   if(r===role.move){ /* 指が行きすぎたら中心がついてくる。戻した瞬間に切り返せる */
     if(l>REACH){const o=(l-REACH)/l;r.ox+=x*o;r.oy+=y*o;x-=x*o;y-=y*o;l=REACH}
-    mv.on=l>7;[mv.x,mv.y]=straight(x,y)}
-  else{if(l>DEAD){r.far=1;r.off=0;aim.a=Math.atan2(y,x);aim.h.push([performance.now(),aim.a]);if(aim.h.length>60)aim.h.shift()}else if(r.far)r.off=1;r.el.classList.toggle('off',!!r.off)}
+    if(l>12)holdOff();mv.on=l>7;[mv.x,mv.y]=straight(x,y)}
+  else{if(l>AIMMAX){const o=(l-AIMMAX)/l;r.ox+=x*o;r.oy+=y*o;x-=x*o;y-=y*o;l=AIMMAX} /* 狙う親指も遠くへ行かせない */
+    if(l>DEAD){r.far=1;r.off=0;aim.a=Math.atan2(y,x);aim.h.push([performance.now(),aim.a]);if(aim.h.length>60)aim.h.shift()}else if(r.far)r.off=1;r.el.classList.toggle('off',!!r.off)}
   showStick(r,x,y)}
 function lift(e){
   const up=e.type==='pointerup';
-  if(role.move.id===e.pointerId){drop(role.move);mv.on=0}
+  if(role.move.id===e.pointerId){drop(role.move);mv.on=0;holdOff()}
   else if(role.aim.id===e.pointerId){const r=role.aim,n=performance.now(),h=aim.h;drop(r);
     /* 指を離す瞬間のブレを捨て、少し前の角度で撃つ。中心へ戻して離したら撃たない */
     if(h.length&&n-h[h.length-1][0]<45){const q=h.filter(v=>n-v[0]>45).pop();if(q)aim.a=q[1]}
@@ -296,9 +318,7 @@ const inMenu=t=>t.closest&&t.closest('#card:not(.pass)');
 document.addEventListener('touchstart',e=>{if(!inMenu(e.target)&&!e.target.closest('#hud'))e.preventDefault()},{passive:false});
 document.addEventListener('touchmove',e=>{const m=inMenu(e.target);if(e.cancelable&&!(m&&e.touches.length===1&&m.scrollHeight>m.clientHeight+1))e.preventDefault()},{passive:false});
 for(const t of['gesturestart','contextmenu','dblclick','selectstart'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
-/* 地雷は、その場で押して離したときだけ。かすっただけでは置かない */
-let mb=null;$('mine').addEventListener('pointerdown',e=>{audio();mb=[e.clientX,e.clientY]});
-$('mine').addEventListener('pointerup',e=>{if(mb&&Math.hypot(e.clientX-mb[0],e.clientY-mb[1])<20&&live())lay(me);mb=null});
+matchMedia('(orientation:landscape)').addEventListener('change',()=>{for(const k in role)drop(role[k]);mv.on=0;aim.mode=null;pause()});
 
 /* ===== 音：生きている敵の台数だけ拍が増える ===== */
 let ac,nextBeat=0,beat=0;
