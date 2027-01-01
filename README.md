@@ -12,5 +12,8 @@ https://ha-onishi.github.io/games/
 | ハネダマ | `hanedama/` |
 | きのこの陣 | `kinoko/` |
 | おしくらペンギン | `penguin/` |
+| パリン | `parin/` |
 
 サーバーへのデータ送信はありません。自己ベスト、進み具合、設定だけを、遊ぶ人のブラウザ内に保存します。
+
+`parin/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One・Zen Maru Gothic（SIL Open Font License）を同梱しています。
