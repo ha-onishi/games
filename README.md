@@ -8,6 +8,7 @@ https://ha-onishi.github.io/games/
 |---|---|
 | 路地裏の車庫入れ | `kei/` |
 | 路地裏リムジン | `limo/` |
+| 路地裏エンドレス | `endless/` |
 | ハネダマ | `hanedama/` |
 | きのこの陣 | `kinoko/` |
 | おしくらペンギン | `penguin/` |
