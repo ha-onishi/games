@@ -11,6 +11,7 @@ const rwy = () => RWYS.find(r => r.id === cfg.rw), angd = a => ((a + Math.PI) % 
 let P = PLANES[cfg.plane], W = null, mode = 'load'; const tips = {}, free = () => !!cfg.free[cfg.plane];
 
 // ---- 描画 ----
+{ const t = document.createElement('canvas'); if (!t.getContext('webgl2') && !t.getContext('webgl')) { $('bar').hidden = true; $('loadmsg').textContent = 'このブラウザでは3D表示（WebGL）が使えないため、遊べません。別のブラウザで開いてください。'; throw new Error('WebGL unavailable'); } }
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.autoClear = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 2, 2, 60000), cpScene = new THREE.Scene(), cpCam = new THREE.PerspectiveCamera(58, 2, .05, 20);
