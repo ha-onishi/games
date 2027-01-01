@@ -99,7 +99,7 @@ const mem={get(k,d){try{return JSON.parse(localStorage.getItem('parin.'+k))??d}c
 const PITCH=.2,FOV=55,TF=Math.tan(FOV/2*Math.PI/180),SEA=-4,MAX=12;
 
 /* ---------- 描画の土台 ---------- */
-const R=new T.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
+let R;try{R=new T.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'})}catch(e){document.querySelector('#title .how').textContent='このブラウザでは3D表示（WebGL）が使えないため、遊べません。別のブラウザで開いてください。';for(const i of['go1','go2','btns'])$(i).classList.add('hide');throw e}
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(FOV,1,.05,2000);cam.rotation.order='YXZ';scene.add(cam);
 let SW=1,SH=1,dpr=Math.min(devicePixelRatio||1,2);
 function size(){SW=innerWidth||1;SH=innerHeight||1;R.setPixelRatio(dpr);R.setSize(SW,SH,false);cam.aspect=SW/SH;cam.updateProjectionMatrix();U.uH.value=SH*dpr}
