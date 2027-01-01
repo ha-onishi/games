@@ -280,13 +280,15 @@ const sc=$('scope');let drag=null;
 const R=()=>Math.min(sc.clientWidth,sc.clientHeight)/2-9;
 function move(dx,dy){
  if(busy||S.hit||S.last)return;
- if(S.one){const u=unit(),k=view/R()/ck()/u;[dx,-dy].forEach((d,i)=>{acc[i]+=d*k;const n=Math.trunc(acc[i]);if(n){acc[i]-=n;setDial(i,S.dial[i]+n*u)}});return} // なぞるとサブ照準が動く
+ if(S.one){const u=unit(),k=view/R()/ck()/u;[dx,-dy].forEach((d,i)=>{acc[i]+=d*k;const n=Math.trunc(acc[i]);if(n){acc[i]-=n;setDial(i,S.dial[i]+n*u)}});follow();return} // なぞるとサブ照準が動く
  const m=st.half*2,k=st.half/R(),c=v=>Math.max(-m,Math.min(m,v));
  S.aim=[c(S.aim[0]+dx*k),c(S.aim[1]-dy*k)];drawLens();
 }
 const acc=[0,0];
 // ---- 倍率。view = スコープに見える範囲の半分（ミリラジアン） ----
-const range=()=>S.elr?[2.5,st.wide]:[st.half/4,st.half];
+const range=()=>S.elr?[2.5,Math.min(115,Math.max(st.wide,Math.hypot(...subPos())/.84,S.hole?Math.hypot(...S.hole)*1.35:0))]:[st.half/4,st.half];
+// 大きく回してサブ照準がスコープの外へ出そうになったら、倍率を下げて追いかける
+function follow(){if(!S.elr)return;const m=Math.hypot(...subPos())/.84;if(m>view){view=S.view=Math.min(m,range()[1]);drawDrums();drawLens()}zoomUI()}
 function setView(v){if(!S.one||busy)return;const[a,b]=range();view=S.view=Math.max(a,Math.min(b,v));zoomUI();drawDrums();drawLens()}
 const zoomUI=()=>{const[a,b]=range();$('zoomV').textContent='×'+Math.round((S.elr?200:50)/view);$('zIn').disabled=view<=a*1.001;$('zOut').disabled=view>=b*.999};
 for(const[id,q]of[['zIn',-1],['zOut',1]]){const el=$(id);let on=0;
@@ -335,7 +337,7 @@ function clack(v){
  if(sound===2||!ac||ac.state!=='running')return;
  const t=Math.max(ac.currentTime,nextT);if(t-ac.currentTime>.09)return;nextT=t+.013;
  const q=ac.createBufferSource();q.buffer=v%10?tick:tock;q.playbackRate.value=.96+Math.random()*.08;q.connect(ac.destination);q.start(t)}
-const LIMS=[[-60,60],[-120,20]],LIM1=[[-70,70],[-120,40]],LIM2=[[-400,400],[-1000,200]],STEP=9,DR=[$('windage'),$('elev')],raw=[0,0];let turning=-1;
+const LIMS=[[-150,150],[-150,150]],LIM1=[[-150,150],[-150,150]],LIM2=[[-2000,2000],[-2000,2000]],STEP=9,DR=[$('windage'),$('elev')],raw=[0,0];let turning=-1;
 const amt=v=>S.elr?(Math.abs(v)*.05).toFixed(2):Math.abs(v); // 超長距離は「ミル」、ほかはクリック数で表す
 const words=()=>[(S.dial[1]<0?'下':'上')+amt(S.dial[1]),(S.dial[0]<0?'左':'右')+amt(S.dial[0])];
 const lim=i=>(S.elr?LIM2:S.one?LIM1:LIMS)[i];
@@ -359,14 +361,14 @@ DR.forEach((el,i)=>{
  const side=e=>{const b=el.getBoundingClientRect();return(i?e.clientY<b.top+b.height/2:e.clientX>b.left+b.width/2)?1:-1};
  const at=e=>i?-e.clientY:e.clientX; // 上・右へなぞると値が増える
  el.addEventListener('pointerdown',e=>{if(p)return;wake();p={id:e.pointerId,v:at(e),t:e.timeStamp,far:0};raw[i]=S.dial[i];turning=i;try{el.setPointerCapture(e.pointerId)}catch{}
-  const sd=side(e);let gap=150;const rep=()=>{p.held=true;setDial(i,S.dial[i]+sd*unit());raw[i]=S.dial[i];gap=Math.max(45,gap*.93);hold=setTimeout(rep,gap)};hold=setTimeout(rep,380)});
+  const sd=side(e);let gap=150;let n=0;const rep=()=>{p.held=true;setDial(i,S.dial[i]+sd*(n++<6?1:unit()));raw[i]=S.dial[i];follow();gap=Math.max(45,gap*.93);hold=setTimeout(rep,gap)};hold=setTimeout(rep,380)});
  el.addEventListener('pointermove',e=>{if(!p||e.pointerId!==p.id)return;
   const d=at(e)-p.v,sp=Math.abs(d)/Math.max(4,e.timeStamp-p.t);p.v=at(e);p.t=e.timeStamp;p.far+=Math.abs(d);
   if(p.held||p.far<4)return;stop();
-  raw[i]=Math.max(lim(i)[0]-.4,Math.min(lim(i)[1]+.4,raw[i]+d/STEP*unit()*(1+Math.min(1.8,Math.max(0,sp-.25)*1.6)))); // 速く回すと多く進む
-  const u=unit(),v=S.dial[i]+Math.round((raw[i]-S.dial[i])/u)*u;v!==S.dial[i]?setDial(i,v):drawDrums()});
+  raw[i]=Math.max(lim(i)[0]-.4,Math.min(lim(i)[1]+.4,raw[i]+d/STEP*unit()*(1+Math.min(S.elr?6:1.8,Math.max(0,sp-.25)*(S.elr?5:1.6))))); // 速く回すと多く進む
+  const u=unit(),v=S.dial[i]+Math.round((raw[i]-S.dial[i])/u)*u;if(v!==S.dial[i]){setDial(i,v);follow()}else drawDrums()});
  const end=e=>{if(!p||e.pointerId!==p.id)return;stop();const tap=!p.held&&p.far<4&&e.type==='pointerup';p=null;turning=-1;
-  if(tap)setDial(i,S.dial[i]+side(e)*unit()); // 軽くたたくと1クリック
+  if(tap)setDial(i,S.dial[i]+side(e)); // 軽くたたくと、倍率に関係なく最小の1クリック
   save();drawDrums()};
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
  el.addEventListener('keydown',e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(!k)return;wake();setDial(i,S.dial[i]+k*unit()*(e.shiftKey?10:1));save();e.preventDefault();e.stopPropagation()});
@@ -378,7 +380,7 @@ function drawDrums(){
  DR.forEach((el,i)=>{
   const[g,w,h]=fit(el.firstElementChild),L=i?h:w,T=i?w:h,R=L*.56,da=STEP/R;
   // クリックの溝に吸いつく動き
-  const u=unit();let pos=Math.round(S.dial[i]/u);if(turning===i){const f=(raw[i]-S.dial[i])/u;if(Math.abs(f)<=.5)pos+=Math.sign(f)*(Math.abs(f)*2)**3/2}
+  const u=unit();let pos=S.dial[i]/u;if(turning===i){const f=(raw[i]-S.dial[i])/u;if(Math.abs(f)<=.5)pos+=Math.sign(f)*(Math.abs(f)*2)**3/2}
   g.save();if(i){g.translate(w,0);g.rotate(Math.PI/2)} // 以後は「長い方向=x」で描く
   const bg=g.createLinearGradient(0,0,L,0);for(const[o,c]of[[0,'#0b0f0a'],[.3,'#3d493a'],[.5,'#54624f'],[.7,'#3d493a'],[1,'#0b0f0a']])bg.addColorStop(o,c);g.fillStyle=bg;g.fillRect(0,0,L,T);
   // 目盛り。なぞった方向に面が動くよう、値の大きい側を手前に置く
@@ -396,7 +398,7 @@ function drawDrums(){
    const mx=x0+cw/2,my=y0+ch/2;
    if(i){g.fillText(sg>0?'上へ':'下へ',mx,my+sg*9);const y=my-sg*10;g.beginPath();g.moveTo(mx-8,y+sg*5);g.lineTo(mx+8,y+sg*5);g.lineTo(mx,y-sg*5);g.fill()}
    else{g.fillText(sg>0?'右へ':'左へ',mx-sg*8,my+1);const x=mx+sg*17;g.beginPath();g.moveTo(x-sg*5,my-8);g.lineTo(x-sg*5,my+8);g.lineTo(x+sg*5,my);g.fill()}}
-  el.setAttribute('aria-valuenow',S.dial[i]);el.setAttribute('aria-valuetext',words()[1-i]+'クリック');
+  el.setAttribute('aria-valuemin',lim(i)[0]);el.setAttribute('aria-valuemax',lim(i)[1]);el.setAttribute('aria-valuenow',S.dial[i]);el.setAttribute('aria-valuetext',words()[1-i]+'クリック');
  });
  $('dialV').innerHTML=words().join('<br>');$('zero').disabled=busy||!S.dial.some(v=>v);
 }
@@ -456,7 +458,8 @@ function drawLens(){
  // サブ照準。ダイヤルに合わせて動く線と点
  {const p=subPos(),x=cx+p[0]*k,y=cy-p[1]*k;if(!S.hit&&(p[0]||p[1])){
   for(const[c,w]of[['rgba(20,14,8,.45)',2.4],['#ff5327',1.1]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,cy-rad);g.lineTo(x,cy+rad);g.moveTo(cx-rad,y);g.lineTo(cx+rad,y);g.stroke()}
-  g.fillStyle='#ff5327';g.beginPath();g.arc(x,y,2,0,TAU);g.fill()}}
+  g.fillStyle='#ff5327';g.beginPath();g.arc(x,y,2,0,TAU);g.fill();
+  if(Math.hypot(x-cx,y-cy)>rad*.95){const u=Math.atan2(y-cy,x-cx),q=rad*.86;g.save();g.translate(cx+Math.cos(u)*q,cy+Math.sin(u)*q);g.rotate(u);g.strokeStyle='#1a120a';g.lineWidth=6;g.lineCap='round';for(let n=0;n<2;n++){g.beginPath();g.moveTo(-5,-9);g.lineTo(4,0);g.lineTo(-5,9);g.stroke();g.strokeStyle='#ff5327';g.lineWidth=3}g.restore()}}}
  // レンズの縁
  const v=g.createRadialGradient(cx,cy+kick*rad*.5,rad*(.8-kick*.45),cx,cy,rad);v.addColorStop(0,'rgba(10,14,8,0)');v.addColorStop(1,'rgba(10,14,8,.92)');g.fillStyle=v;g.fillRect(0,0,w,h);
  if(kick>.4){g.fillStyle='rgba(255,240,210,'+(kick-.4)*.7+')';g.fillRect(0,0,w,h)}
@@ -596,6 +599,7 @@ function showFilm(){$('cine').hidden=false;drawFilm(1,3);filmText()}
 $('cN').onclick=()=>{const l=S.last;if(!l)return;
  if(ends(l)&&S.f===nt()-1){S.done=true;const b=load(bk());S.best=b===null||S.score>b;if(S.best)store(bk(),S.score);save();openSheetO();return}
  Object.assign(S,ends(l)?{f:S.f+1,n:0,err:null,hole:null,view:null}:{hole:l.e,err:S.elr?l.e.map((v,i)=>v+st.Ls[l.n][i]-st.Ls[l.n-1][i]):l.e,was:st.w});
+ if(S.elr&&S.hole)S.view=Math.max(4,Math.hypot(...S.hole)*1.35);
  S.dial=[0,0];S.last=null;$('cine').hidden=true;$('cine').className='';enterO()};
 // ---- 的の絵: (x,y)=的の中心, s=見える範囲の半分のpx ----
 function drawBoard(g,x,y,s){
