@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>離着陸びより</title>
+<meta name="description" content="離着陸とフリーフライトを楽しむ3Dの飛行機ゲーム">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--ink:#0f313d;--sea:#0f6f88;--red:#e8402a;--sky:#bfe2f3;--pale:#e6f1f4;--num:"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--sky);color:var(--ink);color-scheme:light;overscroll-behavior:none}
+body{font:500 15px/1.5 "Hiragino Sans","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+#stage{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+#stage.rot{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-right,0px);--b:env(safe-area-inset-left,0px)}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="c"></canvas>
+
+<style>
+#load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:linear-gradient(#5aa7d6,#cfe9f4 70%,#f6e6cf);z-index:9;text-align:center;transition:opacity .7s}
+#load b{font:900 40px/1.05 "Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:.02em}
+#load i{display:block;width:240px;height:6px;border-radius:3px;background:#ffffff80;overflow:hidden}
+#load i::after{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--red)}
+</style>
+<div id="load"><b>離着陸びより</b><i id="bar"></i><span id="loadmsg">島をつくっています</span></div>
+
+<style>
+.hud{position:absolute;inset:0;color:#fff;text-shadow:0 1px 3px #00202c99,0 0 1px #00202ccc;pointer-events:none}
+.zone{position:absolute;top:22%;bottom:0;width:50%;pointer-events:auto;touch-action:none}#zl{left:0}#zr{right:0}
+#lever{position:absolute;left:calc(var(--l) + 30px);bottom:calc(var(--b) + 24px);width:58px;height:min(190px,48%);border-radius:29px;background:#0b2a354d;border:2px solid #ffffff8c}
+#lever::before{content:"";position:absolute;left:50%;top:28px;bottom:28px;width:4px;margin-left:-2px;border-radius:2px;background:#ffffff59}
+#fill{position:absolute;left:50%;bottom:28px;width:4px;margin-left:-2px;border-radius:2px;background:#fff;height:0}
+#knobL{position:absolute;left:-7px;width:68px;height:44px;border-radius:14px;background:#fff;color:var(--ink);font:700 17px/44px var(--num);text-align:center;text-shadow:none;box-shadow:0 3px 8px #00202c66}
+.cap{position:absolute;font-size:13px;white-space:nowrap}
+#lever .cap{left:0;right:0;text-align:center;top:-25px}
+#stick{position:absolute;right:calc(var(--r) + 28px);bottom:calc(var(--b) + 24px);width:150px;height:150px;border-radius:50%;background:#0b2a3540;border:2px solid #ffffff8c}
+#stick::before,#stick::after{content:"";position:absolute;background:#ffffff40}#stick::before{left:50%;top:14px;bottom:14px;width:1px}#stick::after{top:50%;left:14px;right:14px;height:1px}
+#knobR{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px;border-radius:50%;background:#fff;box-shadow:0 3px 10px #00202c66;z-index:1}
+#knobR::after{content:"";position:absolute;inset:20px;border-radius:50%;background:var(--red)}
+.shake #knobR{animation:sh .07s infinite alternate}@keyframes sh{from{translate:-3px 1px}to{translate:3px -1px}}
+.top{position:absolute;top:calc(var(--t) + 10px);display:flex;gap:8px;pointer-events:auto}
+.top button{height:44px;padding:0 14px;border-radius:22px;background:#0b2a3566;border:1.5px solid #ffffff80;color:#fff;font-weight:700;font-size:14px;white-space:nowrap}
+.top button:active{background:#0b2a35b3}
+.act{position:absolute;height:60px;min-width:84px;padding:0 10px;border-radius:16px;background:#0b2a3566;border:2px solid #ffffff8c;color:#fff;font-weight:900;font-size:16px;pointer-events:auto;touch-action:none;white-space:nowrap}.act.on{background:#fff;color:var(--ink);text-shadow:none}
+#bBrk{left:calc(var(--l) + 112px);bottom:calc(var(--b) + 24px)}#bHov{left:calc(var(--l) + 112px);bottom:calc(var(--b) + 94px)}#bFree{right:calc(var(--r) + 14px);top:calc(var(--t) + 64px);height:44px;border-radius:22px;border-width:1.5px;font-size:14px;font-weight:700}
+.hov #lever::after{content:"";position:absolute;left:10px;right:10px;top:50%;height:2px;background:#fff}.hov #fill{display:none}
+#tl{left:calc(var(--l) + 14px)}#tr{right:calc(var(--r) + 14px)}
+#nav{position:absolute;top:calc(var(--t) + 10px);left:50%;translate:-50% 0;display:grid;grid-template-columns:auto auto;grid-auto-rows:auto;align-content:center;align-items:center;gap:1px 9px;height:44px;line-height:1.3;text-align:left;pointer-events:auto;color:#fff;text-shadow:inherit;font-weight:700;white-space:nowrap}
+#arr{width:26px;height:26px;grid-row:1/3}#nav span{grid-column:2}#pp{grid-column:2}#nav span{font:700 15px var(--num)}
+#pp{display:flex;gap:4px;align-items:center;font-size:13px}#pp i{width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #00202c80}#pp i.r{background:#ff2c18}
+#ins{position:absolute;left:50%;bottom:calc(var(--b) + 12px);translate:-50% 0;display:flex;gap:14px;align-items:flex-start;background:#0b2a3552;border-radius:14px;padding:3px 12px 7px}
+#ins div{text-align:center;font-size:13px;line-height:1.2}#ins b{display:block;font:700 25px/1.15 var(--num);min-width:72px}
+#sb{position:relative;width:100%;height:5px;border-radius:3px;background:#ffffff4d;margin-top:3px;overflow:hidden}#sb i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:3px}
+#sb.g i{background:#7dffb0}#sb.w i{background:#ff4a33}
+#agl{position:absolute;left:50%;top:calc(var(--t) + 60px);translate:-50% 0;white-space:nowrap;font:700 24px/1 var(--num);opacity:0;transition:opacity .25s}
+#fpv{position:absolute;left:0;top:0;width:44px;height:24px;margin:-12px -22px;filter:drop-shadow(0 1px 1px #00202c99)}
+#warn{position:absolute;left:50%;top:22%;translate:-50% 0;background:var(--red);color:#fff;text-shadow:none;border-radius:8px;padding:6px 20px 8px;text-align:center;font-size:14px;font-weight:700;white-space:nowrap;animation:bl .32s infinite alternate}@keyframes bl{from{opacity:1}to{opacity:.66}}
+#warn b{display:block;font:900 27px/1.15 "Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:.1em}
+#edge{position:absolute;inset:0;box-shadow:inset 0 0 70px 12px #e8402ad9;opacity:0;transition:opacity .12s}
+#msg{position:absolute;left:50%;top:24%;translate:-50% 0;font-weight:900;font-size:23px;white-space:nowrap;opacity:0;transition:opacity .35s}
+#flash{position:absolute;inset:0;background:#fff;color:var(--ink);display:grid;place-content:center;font-weight:900;font-size:26px;opacity:0;transition:opacity .5s;text-shadow:none;pointer-events:none}
+@media (max-width:600px){#stage:not(.rot) #tl button{padding:0 10px;font-size:13px}}
+.narrow #nav{top:calc(var(--t) + 58px)}.narrow #stick{width:130px;height:130px}.narrow #ins{bottom:calc(var(--b) + 236px)}
+</style>
+<div class="hud" id="hud" hidden>
+  <div id="edge"></div>
+  <svg id="fpv" viewBox="-22 -12 44 24" fill="none" stroke="#fff" stroke-width="2"><circle r="9.5" stroke-width="1.6"/><path d="M-21 0h11.500M9.500 0h11.500"/></svg>
+  <div class="zone" id="zl"><div id="lever"><span class="cap" id="capL">出力</span><div id="fill"></div><div id="knobL">0</div></div></div>
+  <div class="zone" id="zr"><div id="stick"><div id="knobR"></div></div></div>
+  <button id="bHov" class="act" hidden>ホバー</button>
+  <button id="bBrk" class="act">ブレーキ</button>
+  <button id="bFree" class="act" aria-pressed="false">フリー</button>
+  <div class="top" id="tl"><button id="bTo">離陸から</button><button id="bLd">着陸から</button></div>
+  <button id="nav" aria-label="目標の滑走路を切り替える"><svg id="arr" viewBox="-13 -13 26 26"><path d="M0-11 8 9 0 4-8 9Z" fill="#fff" stroke="#00202c" stroke-opacity=".5"/></svg><span id="navt"></span><div id="pp" style="display:none"><i></i><i></i><i></i><i></i><em id="ppt" style="font-style:normal"></em></div></button>
+  <div class="top" id="tr"><button id="bView">操縦席</button><button id="bMenu">メニュー</button></div>
+  <div id="warn" hidden><b>失速</b><span id="warnt"></span></div>
+  <div id="msg"></div>
+  <div id="agl"></div>
+  <div id="ins"><div><b id="iS">0</b><span id="uS"></span><div id="sb"><i></i></div></div><div><b id="iA">0</b><span id="uA"></span></div><div><b id="iV">0</b><span id="uV"></span></div></div>
+</div>
+
+<style>
+#menu{position:absolute;left:0;top:0;bottom:0;width:min(560px,84%);background:#fff;padding:calc(var(--t) + 14px) 18px calc(var(--b) + 12px) calc(var(--l) + 20px);display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px 20px;touch-action:auto;overflow:auto;z-index:4}
+#menu h1{font:900 27px/1.1 "Hiragino Sans","Noto Sans JP",sans-serif;margin:0;align-self:center}
+#menu .hd{display:flex;justify-content:flex-end;gap:8px}
+.ghost{height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #0f313d40;font-weight:700;font-size:14px;white-space:nowrap}
+#rws{display:grid;gap:5px;align-content:start}
+.rw{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;height:clamp(44px,13.4vmin,54px);border-radius:8px;padding:0 12px 0 6px;font-weight:700;font-size:15px}
+.rw[aria-pressed=true]{background:var(--sea);color:#fff}
+.sign{background:var(--red);color:#fff;font:700 19px/32px var(--num);text-align:center;border-radius:4px;height:32px;box-shadow:inset 0 0 0 1.5px #fff,0 0 0 1px var(--red)}
+.lv{display:flex;gap:3px;align-items:flex-end}.lv i{width:5px;border-radius:1px;background:currentColor;opacity:.2}.lv i.on{opacity:1}
+#opt{display:flex;flex-direction:column;gap:9px}
+#opt p{margin:0;font-size:14px;line-height:1.5;min-height:3em}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--pale);border-radius:10px;padding:3px}
+.seg button{height:38px;border-radius:8px;font-weight:700;font-size:14px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #0f313d4d}
+.row{display:grid;grid-template-columns:3.4em minmax(0,1fr);align-items:center;font-size:13px;gap:4px}
+.go{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.go button{height:52px;border-radius:12px;background:var(--red);color:#fff;font-weight:900;font-size:16px;white-space:nowrap}.go button+button{background:var(--ink)}
+#set{display:flex;flex-direction:column;gap:7px;grid-column:1/-1}#menu .hd{white-space:nowrap}#bPlane{background:var(--sea);border-color:var(--sea);color:#fff}
+.rw small{display:block;font-size:13px;line-height:1.2;font-weight:500;color:var(--red)}.rw[aria-pressed=true] small{color:#fff}.rw span{line-height:1.2}.rw .sign{line-height:32px}
+.pl{grid-template-columns:auto minmax(0,1fr);padding-left:14px;font-size:16px}.pl span+span{font-size:13px;font-weight:500;text-align:right}
+#pls{display:grid;gap:5px;align-content:start}#pd{display:flex;flex-direction:column;gap:12px}#pd p{margin:0;font-size:15px}#pf{display:grid;gap:8px;margin:0}#pf div{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px solid var(--pale);padding-top:7px}#pf dt{font-size:13px}#pf dd{margin:0;font:700 17px/1.2 var(--num)}
+#hang{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+.tall #menu{width:100%;top:auto;height:auto;max-height:74%;grid-template-columns:minmax(0,1fr);grid-template-rows:none;padding-right:20px}.tall #menu .hd{grid-row:1;justify-self:end}.tall #menu h1{grid-row:1;grid-column:1}
+#card{position:absolute;left:50%;top:calc(var(--t) + 64px);translate:-50% 0;background:#fff;border-radius:14px;padding:14px 18px 16px;box-shadow:0 10px 34px #00202c59;z-index:3;width:min(390px,54%)}
+#card h2{margin:0 0 6px;font:900 21px/1.2 "Hiragino Sans","Noto Sans JP",sans-serif}
+#card dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}#card dt{font-size:13px}#card dd{margin:0;font:700 19px/1.3 var(--num);white-space:nowrap}
+#card .go button{height:46px;font-size:15px}
+.narrow #card{width:calc(100% - 32px);top:calc(var(--t) + 110px)}
+</style>
+<div id="menu" hidden>
+  <h1>離着陸びより</h1>
+  <div class="hd"><button class="ghost" id="bPlane"></button><button class="ghost" id="bSet">設定</button><button class="ghost" id="bBack" hidden>つづける</button></div>
+  <div id="rws"></div>
+  <div id="opt"><p id="note"></p>
+    <div class="row"><span>時間</span><div class="seg" id="sTime"></div></div>
+    <div class="row"><span>横風</span><div class="seg" id="sWind"></div></div>
+    <div class="go"><button id="goTo">離陸から</button><button id="goLd">着陸から</button></div></div>
+  <div id="set" hidden></div>
+  <div id="hang" hidden><div id="pls"></div><div id="pd"><p id="pn"></p><dl id="pf"></dl></div></div>
+</div>
+<div id="card" hidden><h2 id="cT"></h2><dl><div><dt>降下率</dt><dd id="c1"></dd></div><div><dt>中心線から</dt><dd id="c2"></dd></div><div><dt>止まるまで</dt><dd id="c3"></dd></div></dl><div class="go"><button id="cL">もう一度着陸</button><button id="cT2">離陸から</button></div></div>
+<div id="flash"></div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/world.js"></script>
+<script src="js/planes.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
