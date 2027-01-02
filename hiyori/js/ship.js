@@ -75,6 +75,8 @@ function buildShip(W, scene, renderer) {
   const shut = new THREE.Mesh(new GB().box(.7, .35, 1.8, 0, .1, 0, '#d9dfe1').box(.3, .5, .5, 0, .35, -.5, '#e8402a').geo(), lam()); G.add(shut);
   const jbd = new THREE.Group(); { const g = new GB(); for (const q of [-1, 0, 1]) { g.box(3.9, .3, 5, q * 4, 0, -2.5, '#7c8a92'); g.box(3.3, .34, .5, q * 4, 0, -4.4, '#e8402a'); } jbd.add(new THREE.Mesh(g.geo(), lam())); jbd.position.set(C0.v, E + .05, -(C0.u - 20)); jbd.scale.y = .2; G.add(jbd); }
 
+  // カタパルトまでの道しるべ（甲板にいる間だけ光る矢印）
+  const mk = new THREE.Group(), mm = new THREE.MeshBasicMaterial({ color: C('#ffd23f'), transparent: true, depthWrite: false, side: THREE.DoubleSide }); { const q = new THREE.Shape([[-2.6, 0], [0, 2.2], [2.6, 0], [2.6, -1.3], [0, .9], [-2.6, -1.3]].map(p => new THREE.Vector2(...p))), sg = new THREE.ShapeGeometry(q); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(sg, mm.clone()); m.rotation.x = -Math.PI / 2; m.position.set(C0.v, E + .22, -(C0.u - 30 + i * 7)); m.renderOrder = 2; mk.add(m); } G.add(mk); }
   // ---- 灯り ----
   const li = [], put = (u, v, y, c, s = 1, day = .1, fl) => li.push({ x: v, y: E + y, z: -u, c, s, day, fl }), puL = (s, w, ...a) => { const [u, v] = R.lane(s, w); put(u, v, ...a); };
   for (let s = 0; s <= R.len; s += 18.5) { puL(s, -13.6, .3, '#fff0cc', .8); puL(s, 13.6, .3, '#fff0cc', .8); puL(s, 0, .2, '#ffffff', .7, .05); } for (let w = -12; w <= 12; w += 4) puL(0, w, .2, '#39ff8a', .8); for (let i = 0; i < 6; i++) { const [u, v] = R.lane(0); put(u - .4, v, -1.5 - i * 2.4, '#ff3a2a', .9, .25); }
@@ -96,7 +98,7 @@ function buildShip(W, scene, renderer) {
 
   const wl = new V3(), iq = new THREE.Quaternion(); let sa = 0, js = 0, sb2 = 0, su = C0.u, hs = 0;
   const K = W.ship = {
-    G, local, onDeck, puff,
+    G, local, onDeck, puff, mark: false,
     // 艦橋や船体に当たったか
     hit(p, span) { const [u, v] = local(p.x, p.z), m = Math.min(span * .3, 6); return u > -61 - m && u < -19 + m && v > 25 - m && v < 36 + m && p.y < E + 20 + m * .5 && p.y > E - 2; },
     catStart: [C0.u, C0.v],
@@ -108,7 +110,7 @@ function buildShip(W, scene, renderer) {
       const k2 = cat ? cat.k : 0, run = cat && cat.ph === 1; js += ((cat && !big && (k2 > .02 || cat.up > .25 || run) ? 1 : 0) - js) * (1 - Math.exp(-dt * 3)); jbd.rotation.x = js * .9; jbd.scale.y = .2 + js * .8; jbd.visible = !big;
       if (cat) su = C0.u + (run ? cat.s : 0) + .2; else su += (C0.u - su) * (1 - Math.exp(-dt * .9)); shut.position.set(C0.v, E + .1, -su);
       const aim = run || (hs > 0) ? 1.45 : k2 > .1 ? 2.6 : .5 + Math.sin(t * 5) * .22; if (run) hs = 2.5; else hs -= dt; sa += (aim - sa) * (1 - Math.exp(-dt * 9)); arm.rotation.set(-Math.min(sa, 1.62) * (run || hs > 0 ? 1.05 : .0), 0, run || hs > 0 ? 0 : (sa - .5) * .5); sh.position.y = E + .05 - (run || hs > 0 ? .42 : 0);
-      sb2 += dt; if (cat && far < 900 && sb2 > (run ? .012 : .16)) { sb2 = 0; const w = [wind.x * R.sf[0] + wind.z * R.sf[1], wind.x * R.sr[0] + wind.z * R.sr[1]]; if (run) for (let i = 0; i < 2; i++) puff(C0.u + Math.random() * cat.s, C0.v + (Math.random() - .5) * .8, .3, -3 + w[0] * .4, (Math.random() - .5) * 3 + w[1] * .4, 1.2 + Math.random() * 1.6, 1.6 + Math.random() * 1.8, 2.4 + Math.random() * 2); else puff(C0.u + Math.random() * 60, C0.v, .15, -1.5 + w[0] * .3, (Math.random() - .5) + w[1] * .3, .5 + Math.random() * .5, 1.5 + Math.random(), 1 + k2 * 1.4); }
+      mk.visible = K.mark; if (K.mark) mk.children.forEach((m, i) => m.material.opacity = .25 + .7 * Math.max(0, Math.sin(t * 4 - i * .9))); sb2 += dt; if (cat && far < 900 && sb2 > (run ? .012 : .16)) { sb2 = 0; const w = [wind.x * R.sf[0] + wind.z * R.sf[1], wind.x * R.sr[0] + wind.z * R.sr[1]]; if (run) for (let i = 0; i < 2; i++) puff(C0.u + Math.random() * cat.s, C0.v + (Math.random() - .5) * .8, .3, -3 + w[0] * .4, (Math.random() - .5) * 3 + w[1] * .4, 1.2 + Math.random() * 1.6, 1.6 + Math.random() * 1.8, 2.4 + Math.random() * 2); else puff(C0.u + Math.random() * 60, C0.v, .15, -1.5 + w[0] * .3, (Math.random() - .5) + w[1] * .3, .5 + Math.random() * .5, 1.5 + Math.random(), 1 + k2 * 1.4); }
       if (fresh) { fresh = false; for (const n of ['position', 'aV', 'aB']) sg.attributes[n].needsUpdate = true; }
     },
     // 進入する機体から見た高さのずれ
