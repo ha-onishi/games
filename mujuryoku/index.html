@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>無重力びより</title>
+<meta name="description" content="宇宙を噴射で飛び回り、地球の滑走路に降りる3Dゲーム">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--ink:#17141f;--hot:#e8500f;--sea:#1b5fa8;--pale:#eceef3;--num:"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#07090f;color:var(--ink);color-scheme:light;overscroll-behavior:none}
+body{font:500 15px/1.5 "Hiragino Sans","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+#stage{position:fixed;left:0;top:0;width:100%;height:100%;transform-origin:0 0;overflow:hidden;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+#stage.rot{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-right,0px);--b:env(safe-area-inset-left,0px)}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.lk{display:flex;justify-content:space-between;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:10px;background:var(--pale);font-weight:700;font-size:14px;color:inherit;text-decoration:none;white-space:nowrap}.lk:focus-visible{outline:3px solid var(--ink);outline-offset:2px}.lk svg{width:9px;height:14px;flex:none}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="c"></canvas>
+
+<style>
+#load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;color:#fff;background:radial-gradient(120% 90% at 50% 150%,#7fc4ff 0 46%,#2a78d6 55%,#0b2350 64%,#07090f 78%);z-index:9;text-align:center;transition:opacity .8s}
+#load b{font:900 40px/1.05 "Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:.04em}
+#load i{display:block;width:240px;height:6px;border-radius:3px;background:#ffffff40;overflow:hidden}
+#load i::after{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--hot)}
+</style>
+<div id="load"><b>無重力びより</b><i id="bar"></i><span id="loadmsg">宇宙をひろげています</span></div>
+
+<style>
+.hud{position:absolute;inset:0;color:#fff;text-shadow:0 1px 3px #000b,0 0 1px #000c;pointer-events:none}
+.zone{position:absolute;top:24%;bottom:0;width:50%;pointer-events:auto;touch-action:none}#zl{left:0}#zr{right:0}
+.stk{position:absolute;bottom:calc(var(--b) + 24px);width:144px;height:144px;border-radius:50%;background:#10142452;border:2px solid #ffffff80}
+#sl{left:calc(var(--l) + 26px)}#sr{right:calc(var(--r) + 26px)}
+.stk::before,.stk::after{content:"";position:absolute;background:#ffffff38}.stk::before{left:50%;top:14px;bottom:14px;width:1px}.stk::after{top:50%;left:14px;right:14px;height:1px}
+.stk b{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:#fff;box-shadow:0 3px 10px #0008;z-index:1}
+.stk b::after{content:"";position:absolute;inset:19px;border-radius:50%;background:var(--k)}#sl{--k:var(--hot)}#sr{--k:var(--sea)}
+.stk span{position:absolute;left:0;right:0;top:-23px;text-align:center;font-size:13px}
+.act{position:absolute;width:58px;height:58px;border-radius:16px;background:#10142470;border:2px solid #ffffff80;color:#fff;font-weight:900;font-size:16px;pointer-events:auto;touch-action:none;white-space:nowrap}
+.act.on,.pill.on{background:#fff;color:var(--ink);text-shadow:none}.act svg{width:28px;height:28px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#bU,#bD{left:calc(var(--l) + 182px)}#bL,#bR{right:calc(var(--r) + 182px)}#bU,#bL{bottom:calc(var(--b) + 92px)}.fast #bU,.fast #bD{width:78px;font-size:15px}.fast #ins div{min-width:76px}.fast #d1{min-width:96px!important}.fast #ins b{font-size:22px}.fast.slim #d2{display:none}.fast.slim #ins div{min-width:58px}.fast.slim #d1{min-width:74px!important}.fast #msg{transform:translateY(-34px)}.fast.slim #ins b{font-size:18px}.fast #bU{border-color:#ffb48c}.fast #bU.on{background:var(--hot);color:#fff}
+#heat{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,#ff7a3c00 34%,#ff4d1470 74%,#ff8a4ad0 108%)}#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#bD,#bR{bottom:calc(var(--b) + 26px)}
+.top{position:absolute;top:calc(var(--t) + 10px);display:flex;gap:8px;pointer-events:auto}
+.pill{height:44px;padding:0 14px;border-radius:22px;background:#10142480;border:1.5px solid #ffffff73;color:#fff;font-weight:700;font-size:14px;white-space:nowrap;pointer-events:auto}
+#tl{left:calc(var(--l) + 14px)}#tr{right:calc(var(--r) + 14px)}#bAs{position:absolute;right:calc(var(--r) + 14px);top:calc(var(--t) + 62px)}
+#nav{position:absolute;top:calc(var(--t) + 10px);left:50%;translate:-50% 0;display:flex;align-items:center;gap:9px;height:44px;pointer-events:auto;color:#fff;text-shadow:inherit;font-weight:700;white-space:nowrap;font-size:15px}
+#arr{width:26px;height:26px;transition:opacity .2s}
+#ali{position:absolute;left:50%;top:calc(var(--t) + 58px);width:104px;height:104px;margin-left:-52px}
+#cue{position:absolute;left:50%;top:calc(var(--t) + 164px);translate:-50% 0;font-weight:900;font-size:17px;white-space:nowrap}
+#ins{position:absolute;left:50%;bottom:calc(var(--b) + 12px);translate:-50% 0;display:flex;gap:6px;background:#10142470;border-radius:14px;padding:3px 8px 6px}
+#ins div{text-align:center;font-size:13px;line-height:1.2;min-width:62px}#ins b{display:block;font:700 21px/1.25 var(--num)}#ins .bad b{color:#ff8a6a}#ins .ok b{color:#8dffb5}
+.mk{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px;filter:drop-shadow(0 1px 1px #000a)}
+#msg{position:absolute;left:50%;top:calc(var(--t) + 164px);translate:-50% 0;font-weight:900;font-size:21px;white-space:nowrap;opacity:0;transition:opacity .35s}
+.slim #ins div{min-width:52px}.slim #ins b{font-size:18px}.slim #ins{padding-inline:4px;gap:2px}
+.narrow #ins{bottom:calc(var(--b) + 200px)}.narrow #nav{top:calc(var(--t) + 62px);left:calc(var(--l) + 16px);translate:none}.narrow .stk{width:120px;height:120px}.narrow #bU,.narrow #bD{left:calc(var(--l) + 14px)}.narrow #bL,.narrow #bR{right:calc(var(--r) + 14px)}.narrow #bU,.narrow #bL{bottom:calc(var(--b) + 250px)}.narrow #bD,.narrow #bR{bottom:calc(var(--b) + 184px)}.narrow #ali{top:calc(var(--t) + 112px)}.narrow #cue,.narrow #msg{top:calc(var(--t) + 218px)}
+</style>
+<div id="heat"></div><div id="flash"></div>
+<div class="hud" id="hud" hidden>
+  <svg class="mk" id="mT" viewBox="-22 -22 44 44" fill="none" stroke="#ffb48c" stroke-width="2.4"><path d="M-15-8v-7h7M8-15h7v7M15 8v7h-7M-8 15h-7v-7"/></svg>
+  <svg class="mk" id="mV" viewBox="-22 -22 44 44" fill="none" stroke="#9dffbf" stroke-width="2.2"><circle r="7.500"/><path id="mVp" d="M0-16v8M-16 0h8M8 0h8"/></svg>
+  <div class="zone" id="zl"><div class="stk" id="sl"><span>動く</span><b id="kl"></b></div></div>
+  <div class="zone" id="zr"><div class="stk" id="sr"><span>向き</span><b id="kr"></b></div></div>
+  <button class="act" id="bU" aria-label="上へ動く">上</button><button class="act" id="bD" aria-label="下へ動く">下</button>
+  <button class="act" id="bL" aria-label="左に傾ける"><svg viewBox="-14 -14 28 28"><path d="M-9 2A9 9 0 1 1 4 8M-13-2l4 5 5-4"/></svg></button><button class="act" id="bR" aria-label="右に傾ける"><svg viewBox="-14 -14 28 28"><path d="M9 2A9 9 0 1 0-4 8M13-2l-4 5-5-4"/></svg></button>
+  <div class="top" id="tl"><button class="pill" id="bN">近くから</button><button class="pill" id="bF">遠くから</button></div>
+  <button id="nav" aria-label="目標を切り替える"><svg id="arr" viewBox="-13 -13 26 26"><path d="M0-11 8 9 0 4-8 9Z" fill="#ffb48c" stroke="#000" stroke-opacity=".4"/></svg><span id="navt"></span></button>
+  <div class="top" id="tr"><button class="pill" id="bView">船内</button><button class="pill" id="bMenu">メニュー</button></div>
+  <button class="pill" id="bAs" aria-pressed="true">静止アシスト</button>
+  <svg id="ali" viewBox="-52 -52 104 104" fill="none"><circle r="46" fill="#101424" fill-opacity=".5" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/><path d="M-46 0h92M0-46v92" stroke="#fff" stroke-opacity=".22"/><circle r="9" stroke="#fff" stroke-opacity=".5"/><path d="M0-51l5-8h-10Z" fill="#fff" transform="translate(0 7)"/><g id="aR"><path d="M0-45l5 9h-10Z" id="aRp" fill="#ffb48c"/></g><circle id="aO" r="12" stroke="#ffb48c" stroke-width="2.6"/><circle id="aP" r="5.500" fill="#ffb48c"/></svg>
+  <div id="cue"></div><div id="msg"></div>
+  <div id="ins"><div id="d1"><b>0</b><span>距離 m</span></div><div id="d2"><b>0</b><span>接近 m/秒</span></div><div id="d3"><b>0</b><span>ずれ m</span></div></div>
+</div>
+
+<style>
+#menu{position:absolute;left:0;top:0;bottom:0;width:min(560px,84%);background:#fff;padding:calc(var(--t) + 12px) 18px calc(var(--b) + 10px) calc(var(--l) + 20px);display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px 20px;touch-action:auto;overflow:auto;z-index:4;opacity:.999}
+#menu h1{font:900 27px/1.1 "Hiragino Sans","Noto Sans JP",sans-serif;margin:0;align-self:center}
+#stage.fast .rw{height:clamp(34px,9.3vmin,46px)}#menu .hd{display:flex;justify-content:flex-end;gap:8px;white-space:nowrap}
+.ghost{height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #17141f40;font-weight:700;font-size:14px}
+#menu .hd{gap:6px}#menu .hd .ghost{padding:0 10px;flex:none}#sShip{flex:1 1 auto;grid-auto-columns:auto;max-width:190px;height:40px}#sShip button{height:34px;padding:0 4px}#menu .ghost[hidden]{display:none}#rws{display:grid;gap:3px;align-content:start}
+.rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;height:clamp(40px,12vmin,48px);border-radius:8px;padding:0 12px 0 14px;font-weight:700;font-size:16px}
+.rw[aria-pressed=true]{background:var(--ink);color:#fff}
+.lv{display:flex;gap:3px;align-items:flex-end}.lv i{width:5px;border-radius:1px;background:currentColor;opacity:.2}.lv i.on{opacity:1}.rw em{font-style:normal;font-size:13px;font-weight:500}
+#opt{display:flex;flex-direction:column;gap:9px}#opt p{margin:0;font-size:14px;min-height:4.5em}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--pale);border-radius:10px;padding:3px}
+.seg button{height:38px;border-radius:8px;font-weight:700;font-size:14px;white-space:nowrap}.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #17141f4d}
+.row{display:grid;grid-template-columns:6.4em minmax(0,1fr);align-items:center;font-size:13px;gap:4px}
+.go{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}.go button{height:52px;border-radius:12px;background:var(--hot);color:#fff;font-weight:900;font-size:16px;white-space:nowrap}.go button+button{background:var(--ink)}.fast #opt .go button{grid-column:1/-1}
+#set{display:flex;flex-direction:column;gap:7px;grid-column:1/-1}
+.tall #menu{width:100%;top:auto;height:auto;max-height:76%}
+#card{position:absolute;left:50%;top:calc(var(--t) + 62px);translate:-50% 0;background:#fff;border-radius:14px;padding:14px 18px 16px;box-shadow:0 10px 34px #000a;z-index:3;width:min(390px,56%)}
+#card h2{margin:0 0 6px;font:900 20px/1.25 "Hiragino Sans","Noto Sans JP",sans-serif}
+#card dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}#card dt{font-size:13px}#card dd{margin:0;font:700 18px/1.3 var(--num);white-space:nowrap}#card .go button{height:46px;font-size:15px}
+.narrow #card{width:calc(100% - 32px)}
+</style>
+<div id="menu" hidden>
+  <h1>無重力びより</h1>
+  <div class="hd"><div class="seg" id="sShip"></div><button class="ghost" id="bSet">設定</button><button class="ghost" id="bBack" hidden>つづける</button></div>
+  <div id="rws"></div>
+  <div id="opt"><p id="note"></p>
+    <div class="row"><span>時間</span><div class="seg" id="sTime"></div></div>
+    <div class="row"><span id="asL">静止アシスト</span><div class="seg" id="sAs"></div></div>
+    <a class="lk" href="../hiyori/">離着陸びよりへ<svg viewBox="0 0 9 14" aria-hidden="true"><path d="M1.500 1.500 7 7l-5.500 5.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <div class="go"><button id="goN">近くから</button><button id="goF">遠くから</button></div></div>
+  <div id="set" hidden></div>
+</div>
+<div id="card" hidden><h2 id="cT"></h2><dl><div><dt>当たった速さ</dt><dd id="c1"></dd></div><div><dt>ずれ</dt><dd id="c2"></dd></div><div><dt>傾き</dt><dd id="c3"></dd></div></dl><div class="go"><button id="cA">もう一度</button><button id="cB">港を離れる</button></div></div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/space.js"></script>
+<script src="js/run.js"></script>
+<script src="js/land.js"></script>
+<script src="js/air.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

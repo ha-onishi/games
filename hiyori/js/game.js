@@ -2,13 +2,13 @@
 'use strict';
 {
 const $ = i => document.getElementById(i), stage = $('stage'), G9 = 9.81, RHO = 1.225;
-const cfg = { rw: 'shio', time: 'day', wind: 0, view: 'chase', inv: false, unit: 'km', free: {}, guide: true, assist: true, snd: true, plane: 'hiyori' };
+const cfg = { rw: 'shio', time: 'day', wind: 0, view: 'chase', inv: false, unit: 'km', guide: true, assist: true, snd: true, plane: 'hiyori' };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('hiyori') || '{}')); } catch { }
-if (cfg.ver !== 3) { cfg.unit = 'km'; cfg.ver = 3; } if (!cfg.free || typeof cfg.free !== 'object') cfg.free = {};
+if (cfg.ver !== 3) { cfg.unit = 'km'; cfg.ver = 3; } delete cfg.free;
 if (!RWYS.some(r => r.id === cfg.rw)) cfg.rw = 'shio'; if (!TIMES[cfg.time]) cfg.time = 'day'; if (!PLANES[cfg.plane]) cfg.plane = 'hiyori';
 const save = () => { try { localStorage.setItem('hiyori', JSON.stringify(cfg)); } catch { } };
 const rwy = () => RWYS.find(r => r.id === cfg.rw), angd = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-let P = PLANES[cfg.plane], W = null, mode = 'load'; const tips = {}, free = () => !!cfg.free[cfg.plane];
+let P = PLANES[cfg.plane], W = null, mode = 'load'; const tips = {};
 
 // ---- 描画 ----
 { const t = document.createElement('canvas'); if (!t.getContext('webgl2') && !t.getContext('webgl')) { $('bar').hidden = true; $('loadmsg').textContent = 'このブラウザでは3D表示（WebGL）が使えないため、遊べません。別のブラウザで開いてください。'; throw new Error('WebGL unavailable'); } }
@@ -82,19 +82,7 @@ function step(dt) {
   } else if (!S.gnd) {
     const rw = W.runwayAt(S.p.x, S.p.z, 12), low = rw && S.agl < 3.5, flare = cfg.assist && rw && S.agl < FL[0] && S.thr < .65 && S.v.y < -.5 && sy > -.15, trk = angd(Math.atan2(S.v.x, -S.v.z) - S.psi); S.air += dt;
     if (psm) { S.ak = 0; post(dt, ad, be, (q * c / m - G9 * u.y) / Math.max(V, 15)); }
-    else if (free()) { S.ak = 0; manual(dt, V, q, c, low ? trk * 2.2 / 3 : be, sy, 1, true, flare ? -(FL[1] + S.agl * FL[2]) : null); }
-    else {
-      // おまかせ：操縦桿は「傾き」と「機首の角度」を決める。離すと水平に戻る
-      const k = 1 - S.ak, clL = Math.min(2 * m * G9 / (RHO * P.S * Math.max(V, 15) ** 2), 1.3), tc = clL * (1 / Math.max(Math.cos(S.ph), .36) - 1) / P.cla / RAD * .95;
-      let t = P.nt + tc + CA[0] * sst(.78, .97, S.thr) * (1 - sst(CA[1], CA[2], V)) * (1 - sst(as - 6, as - 2, ad)) * (1 - S.stall) + sy * (sy > 0 ? P.up : P.down); if (flare) { const er = -S.v.y - (FL[1] + S.agl * FL[2]); t += clamp(er * FL[3], 0, 5.5); }
-      let qd = clamp((t - S.th / RAD) * LQ * .436, -P.pitch, P.pitch) * Math.min(auth * 1.2, 1); if (S.stall > .02) qd = lerp(qd, S.th > -14 * RAD || ad > as - 6 ? -clamp(P.pitch * 1.6, 9, 19) : 0, Math.min(S.stall * 1.5, 1));
-      S.q += (qd - S.q) * (1 - Math.exp(-dt * LQ)); S.th += S.q * RAD * dt * k;
-      // 遅いときは失速しない範囲まで傾ける
-      const bm = Math.min(P.bank, Math.max(26, Math.acos(clamp(1 / ((P.acro ? .54 : .66) * (V / vs(S.flap)) ** 2), 0, 1)) / RAD)), bx = Math.sign(IN.x) * Math.pow(Math.abs(IN.x), 1.12);
-      const wob = S.stall * Math.sin(U.uT.value * 5.1) * Math.min(26, P.roll), pd = clamp((bx * bm - S.ph / RAD) * LP * .386, -P.roll, P.roll) * clamp(auth * 1.1, .15, 1) * (1 - S.stall * .6) + wob; S.pr += (pd - S.pr) * (1 - Math.exp(-dt * LP)); S.ph += S.pr * RAD * dt * k;
-      const pz = low ? trk * 2.2 + sx * .12 : be * 2.4 * clamp(V / 20, 0, 1) + G9 * Math.tan(clamp(S.ph, -1.2, 1.2)) / Math.max(V, 14) * .95; S.psi += pz * dt * k;
-      if (S.ak > 0) manual(dt, V, q, c, be, sy, S.ak, false, null);
-    }
+    else { S.ak = 0; manual(dt, V, q, c, low ? trk * 2.2 / 3 : be, sy, 1, true, flare ? -(FL[1] + S.agl * FL[2]) : null); }
     // 曲がりやすさ：傾けた分だけ、進む向きも機首も実機より多く回す
     if (!psm && V > 12) { const cb = Math.cos(S.ph), d = ((P.tb - 1) * G9 * Math.tan(clamp(S.ph, -1.15, 1.15)) / Math.max(V, 20) * clamp(cb * 3, 0, 1) + (cb > 0 ? IN.x * P.yr * RAD * Math.min(auth, 1) : 0)) * clamp(Math.cos(S.th) * 1.6, 0, 1) * (low ? .3 : 1) * dt, cd = Math.cos(d), sd = Math.sin(d), vx = S.v.x; S.v.x = vx * cd - S.v.z * sd; S.v.z = vx * sd + S.v.z * cd; S.psi += d; }
   } else {
@@ -135,7 +123,7 @@ function manual(dt, V, q, c, be, sy, w, fr, sink) {
   // 指を離したときに保つ進路
   S.gt = Math.abs(sy) > .01 ? .22 : S.gt - dt; if (S.gt > 0 || Math.abs(cb) < .17) { S.gh = ga; S.gi = 0; } S.rt = x > .02 || Math.abs(sy) > .05 ? .2 : S.rt - dt; if (S.rt > 0) S.rh = S.ph; const kg = Math.min(2, LQ * .22); if (fr && S.gt <= 0 && S.agl > 60 && Math.abs(S.gh) < 1.2 * RAD) S.gh = 0; if (fr) S.gi = clamp(S.gi + (S.gh - ga) * dt * kg * kg * .25, -.1, .1); let gr = fr ? (S.gh - ga) * kg + S.gi : -ga * .9; if (sink !== null && sink > S.v.y) gr = (Math.asin(clamp(sink / Math.max(V, 15), -1, 1)) - ga) * Math.min(2.4, LQ * .36);
   const n0 = Math.abs(cb) > .17 && (fr || cb > 0) ? clamp((Math.cos(ga) + V * clamp(gr, -.22, .22) / G9) / cb, -1.5, P.gmax) : fr ? 0 : .3; let a0 = an(n0); if (a0 > as - 5) { a0 = as - 5; S.gh += (ga - S.gh) * Math.min(dt, 1); }
-  const aM = Math.min(an(P.gmax), P.aStall * lerp(1.08, .84, sst(1.4, 1.9, V / vs(0)))), at = sy >= 0 ? lerp(a0, Math.max(aM, a0), sy) : lerp(a0, Math.min(an(ac ? -2.5 : -1), a0), -sy);
+  const aM = Math.min(an(P.gmax), P.aStall * lerp(1.08, .84, sst(1.4, 1.9, V / vs(0)))), at = sy >= 0 ? lerp(a0, Math.max(aM, a0), sy) : lerp(a0, Math.min(an(ac ? -5 : -1.4), a0), -sy);
   let qt = clamp((at - ad) * LQ * .44, ac ? -70 : -P.pitch * 1.7, ac ? 70 : P.pitch * 1.7) + clamp((q * c / P.mass - G9 * Math.cos(S.th) * cb) / Math.max(V, 15) / RAD, -40, 40); if (S.stall > .02) qt = lerp(qt, -22 - Math.max(ad - as, 0) * .8, Math.min(S.stall * 1.5, 1)); if (ad < -28) qt = 45;
   let pt;
   if (fr) { pt = Math.sign(ix) * Math.pow(x, 1.35) * rr * clamp(Math.pow(V / P.vr, 2) * 1.1, .2, 1); if (S.rt <= 0 && Math.abs(S.th) < 60 * RAD) pt = angd((Math.abs(angd(S.rh)) < 6 * RAD ? 0 : S.rh) - S.ph) / RAD * 2; }
@@ -170,28 +158,7 @@ const aud = (() => {
 })();
 
 // ---- 操縦席 ----
-const pit = (() => {
-  const g = new GB(), cx = .24; g.add(new THREE.SphereGeometry(1, 36, 14, 0, TAU, 0, Math.PI / 2), '#353f43', mat4(cx, -.232, -.84, 0, 0, 0, .78, .052, .25)); g.box(1.5, .5, .05, cx, -.476, -.745, '#46535a'); g.box(1.5, .012, .02, cx, -.222, -.712, '#20282b');
-  const gp = new GB(), gl = new GB(), gf = new GB(); gp.cyl(.017, .02, .95, 10, cx - .62, .06, -.66, '#dfe5e6', .5, -.05); gp.cyl(.017, .02, .95, 10, cx + .62, .06, -.66, '#dfe5e6', .5, .05);
-  for (const [x, w, rz] of [[-.5, .05, -.16], [.5, .045, .05], [1.16, .05, .2]]) gl.box(w, 1.3, .07, x, .18, -.84, '#59666c', 0, .42, -rz); gl.box(3, .2, .1, .3, .56, -.6, '#4a565c');
-  gf.add(new THREE.TorusGeometry(.62, .02, 10, 48, Math.PI), '#2b3438', mat4(0, -.3, -.62, -.5, 0, 0, 1, 1.12, 1)); gf.box(.2, .03, .1, 0, -.19, -.66, '#20282b'); for (const s of [1, -1]) gf.box(.008, .2, .012, s * .105, -.08, -.66, '#39454a', 0, -.25);
-  gp.add(new THREE.SphereGeometry(1, 28, 16), (x, y, z) => C(y > -.3 ? '#fbfbf8' : '#f0492a'), mat4(cx, -.5, -1.72, 0, 0, 0, .5, .235, .95));
-  const m = new THREE.Mesh(g.geo(), patch(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0x222222 }), 'pit')); cpScene.add(m); const V = {}; for (const [k, q] of [['prop', gp], ['liner', gl], ['fighter', gf]]) { V[k] = new THREE.Mesh(q.geo(), m.material); cpScene.add(V[k]); }
-  const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 256; const x = cv.getContext('2d'), tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding;
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(.8, .16), new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false })); pl.material.onBeforeCompile = s => Object.assign(s.uniforms, U); pl.position.set(-.01, -.312, -.705); cpScene.add(pl);
-  const disc = propDisc(1); disc.position.set(cx, -.48, -2.5); cpScene.add(disc); const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); cpScene.add(sun, hemi); cpCam.rotation.x = -4 * RAD;
-  const dial = (i, fn) => { x.save(); x.translate(128 + i * 256, 128); x.beginPath(); x.arc(0, 0, 122, 0, TAU); x.fillStyle = '#0c1113'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#69777c'; x.stroke(); x.beginPath(); x.arc(0, 0, 117, 0, TAU); x.clip(); x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; fn(); x.restore(); };
-  const ndl = (d, len, w, c = '#fff') => { x.save(); x.rotate(d * RAD); x.fillStyle = c; x.beginPath(); x.moveTo(-w, 16); x.lineTo(w, 16); x.lineTo(1.5, -len); x.lineTo(-1.5, -len); x.fill(); x.restore(); }, tk = (d, a, b, w) => { x.save(); x.rotate(d * RAD); x.lineWidth = w; x.beginPath(); x.moveTo(0, -a); x.lineTo(0, -b); x.stroke(); x.restore(); };
-  const txt = (s, X, Y, z) => { x.font = `700 ${z}px "Helvetica Neue",Arial`; x.fillText(s, X, Y); };
-  const draw = () => { x.clearRect(0, 0, 1280, 256); const un = units(), kt = S.V * un.sk;
-    dial(0, () => { const mx = P.asi * (un.kt ? 1 : 2), an = v => -150 + v / mx * 300; const Vz = vs(1) * un.sk; for (const [a1, b1, co] of [[Vz, Vz * 1.9, '#fff'], [Vz * 1.15, P.vf * 1.3 * un.sk, '#41d17c']]) { x.beginPath(); x.arc(0, 0, co === '#fff' ? 96 : 106, (an(a1) - 90) * RAD, (an(b1) - 90) * RAD); x.lineWidth = 9; x.strokeStyle = co; x.stroke(); } x.strokeStyle = '#fff'; for (let v = 0; v <= mx; v += mx / 8) { tk(an(v), 112, 92, 4); const q = (an(v) - 90) * RAD; txt(Math.round(v), Math.cos(q) * 72, Math.sin(q) * 72, 24); } txt(un.sn, 0, 48, 20); ndl(an(clamp(kt, 0, mx)), 100, 6); });
-    dial(1, () => { x.save(); x.rotate(-S.ph); const y = S.th / RAD * 4.2; x.fillStyle = '#3d9ad2'; x.fillRect(-200, -300 + y, 400, 300); x.fillStyle = '#8b5a32'; x.fillRect(-200, y, 400, 300); x.fillStyle = '#fff'; x.fillRect(-200, y - 2, 400, 4); for (const d of [-20, -10, 10, 20]) x.fillRect(d % 20 ? -22 : -36, y - d * 4.2 - 1.5, d % 20 ? 44 : 72, 3); x.restore(); x.fillStyle = '#ffb000'; x.fillRect(-72, -4, 44, 8); x.fillRect(28, -4, 44, 8); x.beginPath(); x.arc(0, 0, 6, 0, TAU); x.fill(); });
-    dial(2, () => { const h = (S.p.y - P.gear) * un.ak, k = 1000; for (let i = 0; i < 10; i++) { tk(i * 36, 112, 92, 5); const q = (i * 36 - 90) * RAD; txt(i, Math.cos(q) * 74, Math.sin(q) * 74, 28); } txt(Math.round(h), 0, 44, 26); ndl(h / (k * 10) * 360, 58, 9, '#cfd8db'); ndl(h % k / k * 360, 104, 5); });
-    dial(3, () => { const d = ((S.psi / RAD) % 360 + 360) % 360; x.save(); x.rotate(-d * RAD); for (let i = 0; i < 36; i++) tk(i * 10, 112, i % 3 ? 102 : 94, 3); ['N', '3', '6', 'E', '12', '15', 'S', '21', '24', 'W', '30', '33'].forEach((s, i) => { x.save(); x.rotate(i * 30 * RAD); txt(s, 0, -74, 26); x.restore(); }); x.restore(); x.fillStyle = '#ffb000'; x.beginPath(); x.moveTo(0, -60); x.lineTo(13, 24); x.lineTo(0, 14); x.lineTo(-13, 24); x.fill(); });
-    dial(4, () => { const v = S.v.y * un.vk, mx = P.retract ? (un.ft ? 4000 : 20) : un.ft ? 1000 : 6; for (let i = -4; i <= 4; i++) { tk(-90 + i * 34, 112, 92, 4); const q = (-180 + i * 34) * RAD; if (i % 2 === 0) txt(Math.abs(i / 4 * mx), Math.cos(q) * 68, Math.sin(q) * 68, 24); } txt(un.vn, 30, 0, 20); ndl(-90 + clamp(v / mx, -1.15, 1.15) * 136, 102, 6); });
-    tx.needsUpdate = true; };
-  return { disc, draw, kind: k => { for (const i in V) V[i].visible = i === k; disc.visible = k === 'prop'; }, light: q => { const s = U.uSun.value.clone().applyQuaternion(q.clone().invert()); sun.position.copy(s); sun.color.copy(W.sun.color); hemi.color.copy(W.hemi.color).multiplyScalar(1.1); hemi.groundColor.copy(W.hemi.groundColor); const n = U.uNight.value; pl.material.color.setScalar(lerp(1, .62, n)); } };
-})();
+const pit = makePit({ S, IN, cfg, units: () => units(), vs: f => vs(f), scene: cpScene, cam: cpCam });
 
 // ---- 視点 ----
 let camInit = true, cP = 0, cT = 0, orb = 0, plane, lightsP; const cD = new V3(0, 0, -1), cU = new V3(0, 1, 0), tv = new V3(); const look = new V3(), q0 = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -201,16 +168,11 @@ function camera(dt) {
   if (mode === 'menu') { orb += dt * .035; const a = Math.atan2(U.uSun.value.x, -U.uSun.value.z) + 1.0 + Math.sin(orb) * .6, wide = SW > SH * 1.05, mw = wide ? $('menu').offsetWidth : 0, z = P.cam[0] / 13.5, d = (wide ? clamp(17 * 290 / Math.max(SW - mw, 60), 15, 36) : 21) * z * (P.retract ? 1.2 : 1); cam.position.set(S.p.x + Math.sin(a) * d, S.p.y + (1.1 + Math.sin(orb * .7) * .5) * Math.sqrt(z), S.p.z - Math.cos(a) * d); const g = W.ground(cam.position.x, cam.position.z).h; cam.position.y = Math.max(cam.position.y, g + 1.3); cam.up.set(0, 1, 0); cam.lookAt(S.p.x, S.p.y + 1.6 * Math.sqrt(z), S.p.z); cam.near = 1.5; if (wide) cam.setViewOffset(SW, SH, -mw / 2, 0, SW, SH); else cam.setViewOffset(SW, SH, 0, SH * .3, SW, SH); camInit = true; cam.updateProjectionMatrix(); return; }
   if (cam.view) cam.clearViewOffset();
   if (cfg.view === 'pit') { cam.quaternion.copy(plane.quaternion); cam.position.set(...P.eye).applyQuaternion(cam.quaternion).add(plane.position); cam.rotateX(-4 * RAD); cam.near = clamp(S.agl * .15, .9, 9); camInit = true; }
-  else if (P.acro || free()) { // 宙返りしても追えるカメラ
-    const V = S.v.length(), z = P.cam[0] / 13.5, steep = Math.max(sst(45, 78, Math.abs(S.th) / RAD), sst(72, 110, Math.abs(angd(S.ph)) / RAD)), ak = S.ps > .05 ? 0 : free() && !S.gnd && S.hv < .05 ? lerp(P.acro ? sst(P.acro[0], P.acro[1], V) * .7 : .22, 1, steep) : S.ak; f.set(0, 0, -1).applyQuaternion(plane.quaternion); u.set(0, 1, 0).applyQuaternion(plane.quaternion); tv.copy(f).multiplyScalar((ak > 0 ? .5 : .3) * (1 - S.ps * .94)); if (S.hv > .3) tv.set(f.x, -.1 * S.hv, f.z).normalize(); else if (V > 8) tv.addScaledVector(S.v, .7 * sst(8, 40, V) / V); if (tv.length() < .05) tv.copy(f); tv.normalize();
+  else { // 宙返りしても追えるカメラ
+    const V = S.v.length(), z = P.cam[0] / 13.5, steep = Math.max(sst(45, 78, Math.abs(S.th) / RAD), sst(72, 110, Math.abs(angd(S.ph)) / RAD)), ak = S.ps > .05 ? 0 : !S.gnd && S.hv < .05 ? lerp(P.acro ? sst(P.acro[0], P.acro[1], V) * .7 : .22, 1, steep) : S.ak; f.set(0, 0, -1).applyQuaternion(plane.quaternion); u.set(0, 1, 0).applyQuaternion(plane.quaternion); tv.copy(f).multiplyScalar((ak > 0 ? .5 : .3) * (1 - S.ps * .94)); if (S.hv > .3) tv.set(f.x, -.1 * S.hv, f.z).normalize(); else if (V > 8) tv.addScaledVector(S.v, .7 * sst(8, 40, V) / V); if (tv.length() < .05) tv.copy(f); tv.normalize();
     cD.lerp(tv, k(lerp(z > 2 ? 2.6 : 3.6, 5.5, ak))).normalize(); tv.set(0, 1, 0).multiplyScalar(1 - .86 * ak).addScaledVector(u, (.32 + ak) * (1 - S.ps)); cU.lerp(tv.normalize(), k(lerp(3, 5, ak))).normalize(); if (camInit) { cD.copy(f); cU.set(0, 1, 0); }
     const bk = P.cam[0] + clamp(V / 250, 0, 1) * 5 + S.ab * 1.5, up = P.cam[1] * (1 + S.hv * .75); cam.position.copy(plane.position).addScaledVector(cD, -bk).addScaledVector(cU, up); const g = W.ground(cam.position.x, cam.position.z).h; cam.position.y = Math.max(cam.position.y, g + 1.6);
     look.copy(plane.position).addScaledVector(cD, 46 * z * (1 - S.hv * .86)).addScaledVector(cU, 2.2 * z * (1 - S.hv)); cam.up.copy(cU); cam.lookAt(look); cam.near = clamp(S.agl * .1, 1.6, 6 * Math.sqrt(z)); cP = S.psi; cT = S.th; camInit = false; }
-  else {
-    const z = P.cam[0] / 13.5, vg = Math.hypot(S.v.x, S.v.z), gam = vg > 8 ? Math.atan2(S.v.y, vg) : 0; cP = camInit ? S.psi : cP + angd(S.psi + S.ph * .16 * sst(5, 30, S.agl) - cP) * k(z > 2 ? 2 : 3.4); cT += (gam * .62 + S.th * .22 - cT) * k(2.6);
-    const d = dirV(cP, cT), bk = P.cam[0] + clamp(S.V / (60 * Math.sqrt(z)), 0, 1) * 1.6 * z; cam.position.copy(plane.position).addScaledVector(d, -bk); cam.position.y += P.cam[1]; const g = W.ground(cam.position.x, cam.position.z).h; cam.position.y = Math.max(cam.position.y, g + 1.4);
-    look.copy(plane.position).addScaledVector(d, 46 * z); look.y += 2.2 * z; cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(-S.ph * .3); cam.near = clamp(S.agl * .1, 1.6, 5 * Math.sqrt(z)); cD.copy(d); cU.set(0, 1, 0); camInit = false;
-  }
   cam.updateProjectionMatrix();
 }
 function pose(dt) {
@@ -251,8 +213,6 @@ function lever() { const h = $('lever').clientHeight || 180; $('knobL').style.bo
 function hovUI() { $('bHov').hidden = !P.vtol; $('bHov').textContent = S.hov ? '前進' : 'ホバー'; $('bHov').classList.toggle('on', S.hov); $('capL').textContent = S.hov ? '上下' : '出力'; stage.classList.toggle('hov', S.hov); }
 function hover() { if (!P.vtol || S.dead) return; S.hov = !S.hov; if (S.hov) { S.thr = .5; S.tr = false; if (tipH++ < 2) say('左で上下、右で前後と向き。離すと止まる', 4.5); } else { S.thr = .9; S.tr = !S.gnd; } held.zl = null; hovUI(); lever(); }
 let tipH = 0, tipB = 0, brk = () => { };
-function freeUI() { $('bFree').classList.toggle('on', free()); $('bFree').setAttribute('aria-pressed', free()); }
-function freeT() { const v = !free(); cfg.free[cfg.plane] = v; S.gh = Math.atan2(S.v.y, Math.hypot(S.v.x, S.v.z)); S.aq = S.q; S.ap = S.pr; save(); freeUI(); say(v ? 'フリー：離しても、その姿勢で飛び続ける' : '離すと水平に戻る', 2.4); }
 function stickDraw() { const R = $('stick').clientWidth / 2 - 30; $('knobR').style.transform = `translate(${IN.x * R}px,${(cfg.inv ? -1 : 1) * IN.y * R}px)`; }
 function home() { $('stick').style.transform = ''; IN.x = IN.y = 0; stickDraw(); }
 for (const id of ['zl', 'zr']) {
@@ -263,13 +223,13 @@ for (const id of ['zl', 'zr']) {
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, v => { if (held[id]?.i === v.pointerId) { held[id] = null; if (id === 'zr') home(); } });
 }
 addEventListener('touchmove', e => { if (!e.target.closest?.('#menu')) e.preventDefault(); }, { passive: false }); addEventListener('contextmenu', e => e.preventDefault());
-const keys = {}; addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && mode === 'fly') e.preventDefault(); if (e.repeat) return; keys[k] = 1; if (mode === 'fly') { aud.start(); if (k === 'v') view(); if (k === 'r') go('final'); if (k === 't') go('takeoff'); if (k === 'h') hover(); if (k === 'f') freeT(); if (k === 'b' || k === ' ') brk(true); } if (k === 'escape') mode === 'fly' ? menu() : mode === 'menu' && !$('bBack').hidden && back(); }); addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = 0; if (k === 'b' || k === ' ') brk(false); });
+const keys = {}; addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && mode === 'fly') e.preventDefault(); if (e.repeat) return; keys[k] = 1; if (mode === 'fly') { aud.start(); if (k === 'v') view(); if (k === 'r') go('final'); if (k === 't') go('takeoff'); if (k === 'h') hover(); if (k === 'b' || k === ' ') brk(true); } if (k === 'escape') mode === 'fly' ? menu() : mode === 'menu' && !$('bBack').hidden && back(); }); addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = 0; if (k === 'b' || k === ' ') brk(false); });
 function keyb(dt) { const x = (keys.arrowright || 0) - (keys.arrowleft || 0), y = ((keys.arrowdown || 0) - (keys.arrowup || 0)) * (cfg.inv ? -1 : 1), t = (keys.w || 0) - (keys.s || 0); if (t) { S.thr = clamp(S.thr + t * dt * .6, 0, 1); lever(); } if (!held.zr && (x || y || IN.x || IN.y)) { const k = 1 - Math.exp(-dt * 6); IN.x += (x * .85 - IN.x) * k; IN.y += (y * .75 - IN.y) * k; if (!x && Math.abs(IN.x) < .01) IN.x = 0; if (!y && Math.abs(IN.y) < .01) IN.y = 0; stickDraw(); } }
 
 // ---- 機体 ----
 function setPlane(id) {
   if (plane) { scene.remove(plane); plane.traverse(o => { o.geometry?.dispose(); for (const m of o.material ? [o.material].flat() : []) if (m !== LPM) { m.map?.dispose(); m.dispose(); } }); }
-  cfg.plane = id; P = PLANES[id]; plane = P.build(); scene.add(plane); lightsP = lightPoints(plane.userData.lights); plane.add(lightsP); W.shadow(P.span); pit.kind(P.pit); S.ab = 0; camInit = true; hovUI(); freeUI();
+  cfg.plane = id; P = PLANES[id]; plane = P.build(); scene.add(plane); lightsP = lightPoints(plane.userData.lights); plane.add(lightsP); W.shadow(P.span); pit.kind(P, id); S.ab = 0; camInit = true; hovUI();
 }
 // この機体で使える長さか
 const fit = r => { const t = P.need[0] <= r.len - Math.min(40, r.len * .05), l = r.aim + P.need[1] <= r.len; return t && l ? '' : P.vtol ? 'ホバーなら使える' : l ? '離陸には短い' : t ? '着陸には短い' : 'この機体には短い'; };
@@ -289,7 +249,7 @@ const tab = t => { $('menu').dataset.t = t; $('opt').hidden = $('rws').hidden = 
 function back() { mode = 'fly'; $('menu').hidden = true; $('hud').hidden = false; camInit = true; aud.start(); aud.pause(false); home(); lever(); last = 0; }
 function go(kind) { setWind(); spawn(kind); back(); cue = false; $('flash').style.opacity = 0; if ((tips[cfg.plane] = (tips[cfg.plane] || 0) + 1) < 3) say(kind === 'final' ? 'そのまま真っすぐ。高さは出力、向きは操縦桿' : '左の出力を上げて、滑走をはじめる', 4); }
 const view = () => { cfg.view = cfg.view === 'pit' ? 'chase' : 'pit'; save(); vbtn(); camInit = true; }, vbtn = () => { $('bView').textContent = cfg.view === 'pit' ? '外から' : '操縦席'; $('ins').style.visibility = cfg.view === 'pit' && SW > SH ? 'hidden' : 'visible'; };
-$('goTo').onclick = $('bTo').onclick = $('cT2').onclick = () => go('takeoff'); $('goLd').onclick = $('bLd').onclick = $('cL').onclick = () => go('final'); $('bHov').onclick = hover; $('bFree').onclick = freeT;
+$('goTo').onclick = $('bTo').onclick = $('cT2').onclick = () => go('takeoff'); $('goLd').onclick = $('bLd').onclick = $('cL').onclick = () => go('final'); $('bHov').onclick = hover;
 { const e = $('bBrk'), on = v => { S.bkOn = v; e.classList.toggle('on', v); if (v && P.acro && !S.gnd && (tipB = tipB + 1) < 4) say('押したまま手前いっぱいに引くと、コブラ', 3); }; let id = null; e.addEventListener('pointerdown', v => { v.preventDefault(); aud.start(); id = v.pointerId; try { e.setPointerCapture(id); } catch { } on(true); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, v => { if (v.pointerId === id) { id = null; on(false); } }); brk = on; } $('bView').onclick = view; $('bMenu').onclick = menu; $('bBack').onclick = back; $('bSet').onclick = () => tab($('menu').dataset.t ? '' : 'set'); $('bPlane').onclick = () => tab('hang');
 $('nav').onclick = () => { const i = RWYS.indexOf(rwy()); cfg.rw = RWYS[(i + 1) % RWYS.length].id; save(); menuDraw(); };
 document.addEventListener('visibilitychange', () => { aud.pause(document.hidden || mode !== 'fly'); last = 0; });
@@ -303,13 +263,13 @@ let last = 0, acc = 0, slow = 0, nF = 0; const H = 1 / 120;
 function frame(t) {
   requestAnimationFrame(frame); if (window.__game.freeze) return render(); let dt = last ? (t - last) / 1000 : 1 / 60; last = t; if (dt > .004 && dt < .3) { slow += dt; if (++nF === 50) { const av = slow / 50; if (av > .027 && pr > .8) { pr = Math.max(.8, pr * .84); layout(); } else if (av < .0172 && pr < Math.min(prMax, 1.75)) { pr = Math.min(prMax, 1.75, pr * 1.08); layout(); } slow = nF = 0; } } dt = Math.min(dt, .1); tickGame(dt); render();
 }
-function tickGame(dt) { if (mode === 'fly') { keyb(dt); acc += dt; while (acc >= H) { step(H); acc -= H; } } pose(dt); camera(dt); plane.updateMatrixWorld();
+function tickGame(dt) { if (mode === 'fly') { keyb(dt); acc += dt; while (acc >= H) { step(H); acc -= H; } } pose(dt); if (mode === 'fly') pit.feel(dt, plane.quaternion); camera(dt); plane.updateMatrixWorld();
   W.update(dt, cam, plane.position, wind); W.papi(eye.copy(S.p).setY(S.p.y - P.gear + .9)); U.uLI.value = U.uNight.value > .5 && mode === 'fly' ? sst(.5, 1, U.uNight.value) * .9 : 0; U.uLP.value.copy(plane.position); U.uLD.value.set(0, -.13, -1).normalize().applyQuaternion(plane.quaternion); if (mode === 'fly') hud(dt); aud.update(mode === 'fly'); }
 function render() { const pv = mode === 'fly' && cfg.view === 'pit'; for (const c of plane.children) c.visible = true; if (plane.userData.disc) plane.userData.disc.visible = !pv; for (const o of plane.userData.flames || []) o.layers.set(0), pv && (o.visible = false); lightsP.visible = !pv; if (pv) plane.traverse(o => { if (o.isMesh) o.layers.set(1); }); else plane.traverse(o => { if (o.isMesh) o.layers.set(0); }); W.sun.shadow.camera.layers.enableAll(); W.sun.shadow.camera.layers.mask = 3; cam.layers.mask = pv ? 1 : 3;
   U.uCam.value.copy(cam.position); renderer.clear(); renderer.render(scene, cam); if (pv) { pit.light(plane.quaternion); U.uCam.value.set(0, 0, 0); renderer.clearDepth(); renderer.render(cpScene, cpCam); } }
 
 async function boot(hot) {
-  layout(); W = await buildWorld(scene, renderer, p => $('bar').style.setProperty('--p', p)); makeGuides(); if (hot?.cfg && PLANES[hot.cfg.plane]) Object.assign(cfg, hot.cfg); setPlane(cfg.plane);
+  layout(); W = await buildWorld(scene, renderer, p => $('bar').style.setProperty('--p', p)); pit.world(W); makeGuides(); if (hot?.cfg && PLANES[hot.cfg.plane]) Object.assign(cfg, hot.cfg); setPlane(cfg.plane);
   // 駐機している仲間
   [['#ffffff', '#274b8f', '#f2b632'], ['#fff3dc', '#8f2f3c', '#1f7a68'], ['#eaf3f6', '#3b4a52', '#2f93c7']].forEach(([top, belly, line], i) => { const g = PLANES.hiyori.build({ top, belly, line }), r = RWYS[i === 2 ? 1 : 0], [x, z] = i === 2 ? fromUV(r, 80, 52) : fromUV(r, -60 - i * 26, 150); g.userData.disc.visible = false; g.position.set(x, r.elev + PLANES.hiyori.gear + .04, z); g.rotation.y = -(r.hdg + 200 + i * 9) * RAD; g.traverse(o => { o.castShadow = false; }); scene.add(g); });
   { const g = PLANES.umineko.build(), r = RWYS[0], [x, z] = fromUV(r, 130, 172); g.position.set(x, r.elev + PLANES.umineko.gear + .04, z); g.rotation.y = -(r.hdg + 90) * RAD; g.traverse(o => { o.castShadow = false; }); scene.add(g); }
@@ -317,6 +277,6 @@ async function boot(hot) {
   if (hot?.s) { Object.assign(cfg, hot.cfg); Object.assign(S, hot.s, { p: new V3(...hot.p), v: new V3(...hot.v), g: null, land: null, dead: '' }); $('bBack').hidden = !hot.fly; menuDraw(); }
   try { await document.fonts?.ready; } catch { } frame(performance.now()); $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 750);
 }
-window.__game = { scene, renderer, setPlane, hover, free, freeT, brk: v => brk(v), get P() { return P; }, clmax, S, IN, cfg, step, spawn, go, tickGame, render, menu, get W() { return W; }, get cam() { return cam; }, vs, set mode(m) { mode = m; } };
+window.__game = { scene, renderer, setPlane, hover, pit, brk: v => brk(v), get P() { return P; }, clmax, S, IN, cfg, step, spawn, go, tickGame, render, menu, get W() { return W; }, get cam() { return cam; }, vs, set mode(m) { mode = m; } };
 const start = d => boot(d).catch(e => { $('loadmsg').textContent = '表示できませんでした。ページを読み込み直してください'; console.error(e); }); start({});
 }

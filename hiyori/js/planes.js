@@ -37,7 +37,7 @@ const PLANES = {
     thrust: 4400, vT: 45, spool: 1.6,                                                                   // 推力と、出力が変わる速さ
     span: 11, gear: 1.38, brake: 3.6, vr: 28, vf: 46, bank: 62, up: 17, down: 14, roll: 92, pitch: 18, nt: 1.5, lagp: 9, tb: 1.25, yr: 4.5, gmax: 4.2, cdb: .22, vne: 105,  // 地上、操縦
     sinkOk: 5.5, eye: [-.24, .5, -.25], cam: [13.5, 3.5], snd: 'prop', pit: 'prop', asi: 160, need: [200, 110],
-    note: '軽くてゆっくり。短い滑走路でも余裕がある。フリーにすれば宙返りもできる。', fact: [128, '11 m'],
+    note: '軽くてゆっくり。短い滑走路でも余裕がある。宙返りもできる。', fact: [128, '11 m'],
     build(col = { top: '#fbfbf8', belly: '#0f6f88', line: '#f0492a' }) {
       const G = new THREE.Group(), P = {}, m = (g, mat, x = 0, y = 0, z = 0, par = G) => { const q = new THREE.Mesh(g, mat); q.position.set(x, y, z); q.castShadow = true; par.add(q); return q; };
       const white = phong({ color: C(col.top) }), red = phong({ color: C(col.line) }), teal = phong({ color: C(col.belly) }), dark = phong({ color: C('#20272b'), shininess: 20 }), metal = phong({ color: C('#b9c0c4') });
