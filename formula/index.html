@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>フォーミュラびより</title>
+<meta name="description" content="フォーミュラカーで、サーキット、空港、塩湖を自由に走る3Dドライブゲーム">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face{font-family:"Dela Gothic One";font-weight:400;font-display:swap;src:url(lib/dela-japanese.woff2) format("woff2");unicode-range:U+3000-9FFF}
+@font-face{font-family:"Dela Gothic One";font-weight:400;font-display:swap;src:url(lib/dela-latin.woff2) format("woff2");unicode-range:U+20-7E}
+/* よく晴れた飛行場: 青い空、白い塩、灰色の舗装、黄色い車 */
+:root{color-scheme:dark;--soil:#0f1a2b;--cream:#ffffff;--teal:#1b8be0;--red:#e8352b;--gold:#ffd12b;
+ --s:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),env(safe-area-inset-top,0px),14px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#bfdcee;color:var(--cream);font:500 15px/1.5 "Hiragino Sans",sans-serif;
+ overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#stage{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="gl" aria-label="走行画面"></canvas>
+
+<style>
+#zones div{position:absolute;bottom:0;top:58px}#zL{left:0;width:29%}#zR{right:0;width:35%}#zM{left:29%;right:35%}
+.bar{position:absolute;top:10px;left:var(--s);right:var(--s);display:flex;justify-content:space-between;pointer-events:none}
+.seg{display:flex;background:rgba(12,22,38,.74);border-radius:10px;overflow:hidden;pointer-events:auto}
+.seg button{height:44px;padding:0 15px;font-weight:700;font-size:14px;white-space:nowrap;color:rgba(255,255,255,.86)}
+.seg button[aria-pressed=true]{background:var(--cream);color:var(--soil)}
+#lever{position:absolute;width:76px;height:196px;border-radius:20px;left:calc(var(--s) + 16px);bottom:24px;overflow:hidden;background:rgba(12,22,38,.50);pointer-events:none}
+#lever u{position:absolute;left:0;right:0;bottom:33%;height:0;background:var(--teal)}
+#lever u.b{bottom:auto;top:67%;background:var(--red)}
+#lever s{position:absolute;left:14px;right:14px;height:2px;background:rgba(255,255,255,.55)}
+#lever em{position:absolute;left:0;right:0;text-align:center;font-style:normal;font-weight:700;font-size:13px;line-height:1.2}
+#lever b{position:absolute;left:8px;right:8px;height:30px;margin-bottom:-15px;bottom:33%;border-radius:9px;background:var(--cream)}
+#drs{position:absolute;left:calc(var(--s) + 108px);bottom:28px;width:72px;height:72px;border-radius:50%;background:rgba(12,22,38,.66);font-weight:700;font-size:14px;line-height:1.15}
+#drs.on{background:var(--gold);color:var(--soil)}
+#meter{position:absolute;pointer-events:none;text-shadow:0 1px 5px rgba(12,22,38,.8);font-weight:700;font-size:14px;line-height:1.3}
+#meter{left:calc(var(--s) + 110px);bottom:112px}#spd{font:400 42px/1 "Dela Gothic One",sans-serif}
+#steer{position:absolute;width:212px;height:70px;border-radius:35px;right:calc(var(--s) + 14px);bottom:34px;background:rgba(12,22,38,.50);pointer-events:none}
+#steer svg.ar{position:absolute;inset:0;width:100%;height:100%}
+#steer b{position:absolute;left:50%;top:6px;width:58px;height:58px;margin-left:-29px;border-radius:50%;background:var(--cream)}
+#wheel{position:absolute;width:172px;height:172px;right:calc(var(--s) + 10px);bottom:14px;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(12,22,38,.45))}
+body:not(.round) #wheel,body.round #steer{display:none}
+#map{position:absolute;right:calc(var(--s) + 2px);top:62px;width:132px;height:108px;border-radius:12px;background:rgba(12,22,38,.50);pointer-events:none}
+#meter span{margin-right:8px}#gear{font:400 24px/1 "Dela Gothic One",sans-serif;color:var(--gold)}
+#leds{position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;gap:5px;pointer-events:none}#leds i{width:13px;height:13px;border-radius:50%;background:rgba(12,22,38,.55)}
+@media(max-width:780px){.bar .seg button{padding:0 10px;font-size:13px}#leds i{width:9px;height:9px}#leds{gap:3px}}
+#tip{position:absolute;left:50%;top:58px;transform:translateX(-50%);background:rgba(12,22,38,.80);border-radius:10px;padding:8px 14px;font-weight:700;font-size:14px;max-width:54%;width:max-content;text-align:center;text-wrap:balance;opacity:0;transition:opacity .3s;pointer-events:none}
+#tip.on{opacity:1}
+.title .hud{display:none!important}
+#set{position:absolute;inset:0;display:grid;place-items:center;background:rgba(12,22,38,.55);padding:10px}#set[hidden]{display:none}
+#set>div{background:var(--soil);border-radius:16px;padding:14px 18px;display:grid;gap:9px;max-height:100%;overflow:auto}
+#set .row,#intro .row{display:flex;align-items:center;gap:12px}#set .row>span,#intro .row>span{width:5.4em;font-weight:700;color:var(--gold);flex:none}
+#set .seg,#intro .seg{background:rgba(255,255,255,.14)}
+#back{height:46px;border-radius:10px;background:var(--red);color:#fff;font-weight:700;font-size:16px}
+@media(max-height:400px){#set>div{gap:6px;padding:10px 18px}#set .seg button{height:40px}#back{height:42px}}
+@media(max-height:350px){#set .seg button{height:37px}#set>div{gap:5px}#map{width:104px;height:85px}#wheel{width:150px;height:150px}}
+</style>
+<div id="zones" class="hud"><div id="zL"></div><div id="zM"></div><div id="zR"></div></div>
+<div class="bar hud">
+ <div class="seg" id="spots" role="group" aria-label="場所"><button data-v="track">サーキット</button><button data-v="air">空港</button><button data-v="salt">塩湖</button><button data-v="ring">外周路</button></div>
+ <div class="seg"><button id="cam">視点</button><button id="fix">復帰</button><button id="cfg">設定</button></div>
+</div>
+<div id="lever" class="hud"><u></u><u class="b"></u><s style="bottom:33%"></s><s style="bottom:61%;opacity:.5"></s><em style="top:9px">全開</em><em style="bottom:8px">ブレーキ<br>後退</em><b></b></div>
+<button id="drs" class="hud" aria-pressed="false">DRS</button>
+<div id="meter" class="hud"><div id="spd">0</div><span>km/h</span><b id="gear">N</b></div>
+<div id="leds" class="hud" aria-hidden="true"></div>
+<div id="steer" class="hud"><svg class="ar" viewBox="0 0 212 70" fill="#ffffff" aria-hidden="true"><path d="M26 23v24L10 35zM186 23v24l16-12z"/><path d="M105 14h2v42h-2z" opacity=".5"/></svg><b></b></div>
+<svg id="wheel" class="hud" viewBox="-100 -100 200 200" aria-hidden="true"><circle r="82" fill="rgba(12,22,38,.34)"/><path id="arc" fill="none" stroke="#f0b53c" stroke-width="6" stroke-linecap="round"/><g id="rot"><circle r="76" fill="none" stroke="#0f1a2b" stroke-width="22"/><circle r="76" fill="none" stroke="#ffffff" stroke-width="15"/><path d="M-70 6Q-30-2-20 6M70 6Q30-2 20 6M0 22V70" fill="none" stroke="#ffffff" stroke-width="17"/><circle r="25" fill="#16a39b" stroke="#ffffff" stroke-width="5"/><path d="M-9-84H9V-67H-9z" fill="#ea4a2a"/></g></svg>
+<canvas id="map" class="hud" width="264" height="216" aria-label="地図"></canvas>
+<div id="tip" role="status"></div>
+
+<style>
+#intro{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,2.6vh,18px);padding:12px calc(var(--s) + 14px);background:linear-gradient(90deg,rgba(12,22,38,.90),rgba(12,22,38,.80) 46%,rgba(12,22,38,0) 76%)}
+#intro h1{margin:0;font:400 clamp(30px,5.2vw,52px)/1.08 "Dela Gothic One","Hiragino Sans",sans-serif}
+#intro ul{margin:0;padding:0;list-style:none;display:grid;gap:5px;max-width:400px}
+#intro li{display:grid;grid-template-columns:5.2em 1fr;gap:10px}
+#intro li b{color:var(--gold);font-weight:700}
+.go{display:flex;gap:8px;flex-wrap:wrap}
+.go button{height:52px;padding:0 17px;border-radius:10px;background:var(--cream);color:var(--soil);font-weight:700;font-size:16px}
+.go button:first-child{background:var(--red);color:#fff}
+.go button:disabled{opacity:.45}
+#load{height:6px;max-width:320px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}#load b{display:block;height:100%;width:3%;background:var(--gold)}
+body:not(.title) #intro{display:none}
+@media(max-height:360px){#intro{font-size:14px;line-height:1.4}.go button{height:46px}}
+</style>
+<section id="intro">
+ <h1>フォーミュラ<br>びより</h1>
+ <ul>
+  <li><b>左の親指</b><span>上でアクセル、下でブレーキ。止まってから、もう一度下げると後退</span></li>
+  <li><b>右の親指</b><span>ハンドル</span></li>
+  <li><b>真ん中</b><span>スワイプで周りを見回す</span></li>
+ </ul>
+ <div class="row"><span>ハンドル</span><div class="seg" data-set="wheel" role="group" aria-label="ハンドルの種類"><button data-v="slide">左右に動かす</button><button data-v="round">くるくる回す</button></div></div>
+ <div id="load" role="progressbar" aria-label="地形を準備中"><b></b></div>
+ <div class="go"><button data-v="track" disabled>サーキット</button><button data-v="air" disabled>空港</button><button data-v="salt" disabled>塩湖</button><button data-v="ring" disabled>外周路</button></div>
+</section>
+
+<section id="set" hidden><div>
+ <div class="row"><span>ハンドル</span><div class="seg" data-set="wheel"><button data-v="slide">左右に動かす</button><button data-v="round">くるくる回す</button></div></div>
+ <div class="row"><span>車の性格</span><div class="seg" data-set="char"><button data-v="easy">素直</button><button data-v="mid">中間</button><button data-v="wild">暴れる</button></div></div>
+ <div class="row"><span>エンジン音</span><div class="seg" data-set="sound"><button data-v="v12">V12</button><button data-v="v10">V10</button><button data-v="v8">V8</button><button data-v="off">なし</button></div></div>
+ <div class="row"><span>空</span><div class="seg" data-set="sky"><button data-v="day">昼</button><button data-v="eve">夕方</button></div></div>
+ <div class="row"><span>目安線</span><div class="seg" data-set="guide"><button data-v="on">あり</button><button data-v="off">なし</button></div></div>
+ <button id="back">走りに戻る</button>
+</div></section>
+</div>
+
+<script>document.body.classList.add('title')</script>
+<script src="lib/three.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/world.js"></script>
+<script src="js/view.js"></script>
+</body>
+</html>

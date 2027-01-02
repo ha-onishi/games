@@ -18,6 +18,7 @@ https://ha-onishi.github.io/games/
 | 離着陸びより | `hiyori/` |
 | 無重力びより | `mujuryoku/` |
 | 悪路びより | `akuro/` |
+| フォーミュラびより | `formula/` |
 
 サーバーへのデータ送信はありません。自己ベスト、進み具合、設定だけを、遊ぶ人のブラウザ内に保存します。
 
@@ -25,6 +26,6 @@ https://ha-onishi.github.io/games/
 
 `hiyori/lib/` と `mujuryoku/lib/` には three.js（MIT License）を同梱しています。
 
-`akuro/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One（SIL Open Font License）を同梱しています。
+`akuro/lib/` と `formula/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One（SIL Open Font License）を同梱しています。
 
 `zombie/lib/` には three.js（MIT License）と、使う文字だけに絞った Zen Kaku Gothic New・Barlow Semi Condensed（SIL Open Font License）を同梱しています。
