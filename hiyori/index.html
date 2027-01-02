@@ -41,6 +41,7 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #lever::before{content:"";position:absolute;left:50%;top:28px;bottom:28px;width:4px;margin-left:-2px;border-radius:2px;background:#ffffff59}
 #fill{position:absolute;left:50%;bottom:28px;width:4px;margin-left:-2px;border-radius:2px;background:#fff;height:0}
 #knobL{position:absolute;left:-7px;width:68px;height:44px;border-radius:14px;background:#fff;color:var(--ink);font:700 17px/44px var(--num);text-align:center;text-shadow:none;box-shadow:0 3px 8px #00202c66}
+#knobL::before,#knobL::after{content:"";position:absolute;top:18px;width:8px;height:8px;border:solid currentColor;border-width:2.5px 0 0 2.5px;opacity:.38}#knobL::before{left:8px;rotate:-45deg}#knobL::after{right:8px;rotate:135deg}#knobL.l::before,#knobL.r::after{opacity:1;color:var(--red)}
 .cap{position:absolute;font-size:13px;white-space:nowrap}
 #lever .cap{left:0;right:0;text-align:center;top:-25px}
 #stick{position:absolute;right:calc(var(--r) + 28px);bottom:calc(var(--b) + 24px);width:150px;height:150px;border-radius:50%;background:#0b2a3540;border:2px solid #ffffff8c}

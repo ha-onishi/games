@@ -26,15 +26,15 @@ addEventListener('resize', layout); addEventListener('orientationchange', () => 
 const pt = e => rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 
 // ---- 機体の状態 ----
-const S = { p: new V3(), v: new V3(), psi: 0, th: 0, ph: 0, q: 0, pr: 0, thr: 0, pw: 0, flap: .45, gnd: true, air: 0, al: 0, V: 0, stall: 0, warn: 0, dead: '', land: null, bob: 0, bv: 0, agl: 0, rpm: 0, wr: 0, still: 0, gd: 1, sp: 0, hv: 0, hov: false, tr: false, ak: 0, aq: 0, ap: 0, ab: 0, bk: 0, bkOn: false, ps: 0, po: false, rc: 0, gh: 0, gt: 0, gi: 0, rh: 0, rt: 0 };
-const IN = { x: 0, y: 0, kx: 0, ky: 0 }, wind = new V3();
+const S = { p: new V3(), v: new V3(), psi: 0, th: 0, ph: 0, q: 0, pr: 0, thr: 0, pw: 0, flap: .45, gnd: true, air: 0, al: 0, V: 0, stall: 0, warn: 0, dead: '', land: null, bob: 0, bv: 0, agl: 0, rpm: 0, wr: 0, still: 0, gd: 1, sp: 0, hv: 0, hov: false, tr: false, ak: 0, aq: 0, ap: 0, ab: 0, bk: 0, bkOn: false, ps: 0, po: false, rc: 0, gh: 0, gt: 0, gi: 0, rh: 0, rt: 0, ry: 0, lw: 0, lo: false };
+const IN = { x: 0, y: 0, r: 0, kx: 0, ky: 0 }, wind = new V3();
 const clmax = f => P.cl0 + f * P.clf + P.cla * (P.aStall - 1.5 * f) * RAD, vs = f => Math.sqrt(2 * P.mass * G9 / (RHO * P.S * clmax(f)));
 const tmax = V => P.thrust / (1 + Math.max(V, 0) / P.vT);
 function setWind() { const r = rwy(), k = [0, 4.5, 8.5][cfg.wind]; wind.set(r.r[0] * k, 0, r.r[1] * k); }
 const cl = (a, f, sep = 0) => { const as = P.aStall - 1.5 * f, d = a / RAD, L = P.cl0 + f * P.clf; return Math.max(L + P.cla * Math.min(d, as) * RAD, -.8) * (1 - .46 * sep); };
 const cd = (c, f, st, ge, V = 0) => P.cd0 * (1 + (P.vne ? 3 * Math.pow(V / P.vne, 8) : 0)) + f * P.cdf + P.k * c * c * ge + st * .1;
 function spawn(kind, r = rwy()) {
-  Object.assign(S, { q: 0, pr: 0, ph: 0, stall: 0, warn: 0, dead: '', land: null, bob: 0, bv: 0, still: 0, al: 0, pt: 0, kind, hv: 0, hov: false, tr: false, ak: 0, aq: 0, ap: 0, sp: 0, gd: 1, bk: 0, ps: 0, po: false, rc: 0, gh: kind === 'final' ? -r.glide * RAD : 0, gt: 0, gi: 0, rh: 0, rt: 0 }); hovUI();
+  Object.assign(S, { q: 0, pr: 0, ph: 0, stall: 0, warn: 0, dead: '', land: null, bob: 0, bv: 0, still: 0, al: 0, pt: 0, kind, hv: 0, hov: false, tr: false, ak: 0, aq: 0, ap: 0, sp: 0, gd: 1, bk: 0, ps: 0, po: false, rc: 0, gh: kind === 'final' ? -r.glide * RAD : 0, gt: 0, gi: 0, rh: 0, rt: 0, ry: 0, lw: 0, lo: false }); hovUI();
   if (kind === 'final') {
     const g = -r.glide * RAD; S.flap = 1; S.th = P.nt * RAD; S.al = S.th - g;
     const c = cl(S.al, 1), V = Math.sqrt(2 * P.mass * G9 * Math.cos(g) / (RHO * P.S * c)), T = .5 * RHO * V * V * P.S * cd(c, 1, 0, 1) + P.mass * G9 * Math.sin(g); S.thr = S.pw = clamp(T / tmax(V), 0, 1);
@@ -47,6 +47,17 @@ function spawn(kind, r = rwy()) {
 }
 function crash(why) { if (S.dead) return; S.dead = why; aud.thump(1); navigator.vibrate?.(180); $('flash').textContent = why; $('flash').style.opacity = .92; setTimeout(() => { if (!S.dead) return; spawn('final'); $('flash').style.opacity = 0; }, 1500); }
 
+// 滑走路へ降りていく最後の数百メートルで入る。入っている間は操縦桿を横に倒しても、傾けずに向きだけ変える
+const ex = (x, p) => Math.sign(x) * Math.pow(Math.abs(x), p);
+function landW(V) {
+  const vh = Math.hypot(S.v.x, S.v.z); if (!cfg.assist || S.hv > .05 || vh < 8) return 0; const h0 = 30 + .3 * V;
+  for (const r of RWYS) {
+    const al = (S.v.x * r.f[0] + S.v.z * r.f[1]) / vh, [u0, v0] = toUV(r, S.p.x, S.p.z), uu = u0 * Math.sign(al), bf = Math.max(-uu - r.len / 2, 0), h = S.p.y - P.gear - r.elev;
+    if (bf > 2600 || uu > r.len / 2 + 60 || h < -15 || Math.abs(v0) > r.wid / 2 + 50 + bf * .14) continue; if (!S.lo && !bf && S.v.y > -1.5) return 0;  // 離陸した直後は入れない
+    return sst(.82, .92, Math.abs(al)) * (1 - sst(h0, h0 * 1.9, h)) * (1 - sst(1.8, 2.3, V / vs(1))) * (1 - sst(60, 90, Math.abs(angd(S.ph)) / RAD)) * (1 - (S.thr > .75 ? sst(0, 1.5, S.v.y) : sst(2, 4.5, S.v.y)));
+  }
+  return 0;
+}
 const f = new V3(), u = new V3(), r = new V3(), a = new V3(), F = new V3(), l = new V3();
 function step(dt) {
   if (S.dead) return; const m = P.mass;
@@ -78,16 +89,18 @@ function step(dt) {
 
   const auth = clamp(Math.pow(V / P.vr, 2), 0, 1.25); S.ak = P.acro && !S.gnd && S.hv < .05 ? sst(P.acro[0], P.acro[1], V) : 0;
   if (S.hv > .5 && !S.gnd) {
-    S.q += (clamp((2.5 - af * 1.15 - S.th / RAD) * 2, -14, 14) - S.q) * (1 - Math.exp(-dt * 5)); S.th += S.q * RAD * dt; S.pr += (clamp((sx * 13 - S.ph / RAD) * 2.4, -40, 40) - S.pr) * (1 - Math.exp(-dt * 6)); S.ph += S.pr * RAD * dt; S.psi += (sx * 62 / (1 + V / 45) * RAD) * dt; S.air += dt;
+    S.q += (clamp((2.5 - af * 1.15 - S.th / RAD) * 2, -14, 14) - S.q) * (1 - Math.exp(-dt * 5)); S.th += S.q * RAD * dt; S.pr += (clamp((sx * 13 - S.ph / RAD) * 2.4, -40, 40) - S.pr) * (1 - Math.exp(-dt * 6)); S.ph += S.pr * RAD * dt; S.psi += ((sx + ex(IN.r, 1.3)) * 62 / (1 + V / 45) * RAD) * dt; S.air += dt;
   } else if (!S.gnd) {
-    const rw = W.runwayAt(S.p.x, S.p.z, 12), low = rw && S.agl < 3.5, flare = cfg.assist && rw && S.agl < FL[0] && S.thr < .65 && S.v.y < -.5 && sy > -.15, trk = angd(Math.atan2(S.v.x, -S.v.z) - S.psi); S.air += dt;
+    const rw = W.runwayAt(S.p.x, S.p.z, 12), low = rw && S.agl < 3.5, flare = cfg.assist && rw && S.agl < FL[0] && S.thr < .65 && S.v.y < -.5 && sy > -.15, trk = angd(Math.atan2(S.v.x, -S.v.z) - S.psi); S.air += dt; { const w = landW(V); S.lo = w > (S.lo ? .3 : .5); S.lw = clamp(S.lw + (S.lo ? 1.8 : -2) * dt, 0, 1); if (S.lw > .5 && S.air > 5 && !landTip) { landTip = true; if ((cfg.tL = (cfg.tL || 0) + 1) < 4) { save(); say('ここからは、横に倒しても傾かない', 3); } } if (S.lw < .05) landTip = false; }
     if (psm) { S.ak = 0; post(dt, ad, be, (q * c / m - G9 * u.y) / Math.max(V, 15)); }
     else { S.ak = 0; manual(dt, V, q, c, low ? trk * 2.2 / 3 : be, sy, 1, true, flare ? -(FL[1] + S.agl * FL[2]) : null); }
+    // 傾けない方向転換：左スティックの横（いつでも）と、着陸前の操縦桿の横。機首と進む向きを一緒に回す
+    S.ry += ((psm ? 0 : Math.min(10, .65 * G9 / Math.max(V, 15) / RAD) * Math.min(auth * 1.3, 1) * clamp(ex(IN.r, 1.25) * Math.cos(S.ph) + S.lw * ex(IN.x, 1.25), -1, 1)) - S.ry) * (1 - Math.exp(-dt * LP * .8));
     // 曲がりやすさ：傾けた分だけ、進む向きも機首も実機より多く回す
-    if (!psm && V > 12) { const cb = Math.cos(S.ph), d = ((P.tb - 1) * G9 * Math.tan(clamp(S.ph, -1.15, 1.15)) / Math.max(V, 20) * clamp(cb * 3, 0, 1) + (cb > 0 ? IN.x * P.yr * RAD * Math.min(auth, 1) : 0)) * clamp(Math.cos(S.th) * 1.6, 0, 1) * (low ? .3 : 1) * dt, cd = Math.cos(d), sd = Math.sin(d), vx = S.v.x; S.v.x = vx * cd - S.v.z * sd; S.v.z = vx * sd + S.v.z * cd; S.psi += d; }
+    if (!psm && V > 12) { const cb = Math.cos(S.ph), d = ((P.tb - 1) * G9 * Math.tan(clamp(S.ph, -1.15, 1.15)) / Math.max(V, 20) * clamp(cb * 3, 0, 1) + (cb > 0 ? IN.x * P.yr * RAD * Math.min(auth, 1) * (1 - S.lw) : 0)) * clamp(Math.cos(S.th) * 1.6, 0, 1) * (low ? .3 : 1) * dt + S.ry * RAD * clamp(Math.cos(S.th) * 1.6, 0, 1) * dt, cd = Math.cos(d), sd = Math.sin(d), vx = S.v.x; S.v.x = vx * cd - S.v.z * sd; S.v.z = vx * sd + S.v.z * cd; S.psi += d; }
   } else {
     const t = sy > 0 && !S.hov ? (3 + sy * (P.retract ? 8 : 10)) * sst(.5, .95, V / P.vr) : .3; S.q += (clamp((t - S.th / RAD) * LQ * .47, -Math.min(7, P.pitch), P.pitch) - S.q) * (1 - Math.exp(-dt * LQ)); S.th += S.q * RAD * dt; S.ph *= Math.exp(-dt * 7); S.pr = 0;
-    const gs = Math.hypot(S.v.x, S.v.z); S.psi += Math.sign(sx) * Math.pow(Math.abs(sx), .8) * gs / (6 + gs * gs * .26) * dt; if (gs > 6) S.psi += angd(Math.atan2(S.v.x, -S.v.z) - S.psi) * Math.min(2.5 * Math.abs(S.ck || 0), 2.5) * dt; S.ck = (S.ck || 0) * Math.exp(-dt);
+    const gs = Math.hypot(S.v.x, S.v.z); S.ry *= Math.exp(-dt * 8); S.psi += ex(clamp(IN.x + IN.r, -1, 1), 1.16) * gs / (6 + gs * gs * .26) * dt; if (gs > 6) S.psi += angd(Math.atan2(S.v.x, -S.v.z) - S.psi) * Math.min(2.5 * Math.abs(S.ck || 0), 2.5) * dt; S.ck = (S.ck || 0) * Math.exp(-dt);
   }
   S.p.addScaledVector(S.v, dt);
 
@@ -127,7 +140,8 @@ function manual(dt, V, q, c, be, sy, w, fr, sink) {
   let qt = clamp((at - ad) * LQ * .44, ac ? -70 : -P.pitch * 1.7, ac ? 70 : P.pitch * 1.7) + clamp((q * c / P.mass - G9 * Math.cos(S.th) * cb) / Math.max(V, 15) / RAD, -40, 40); if (S.stall > .02) qt = lerp(qt, -22 - Math.max(ad - as, 0) * .8, Math.min(S.stall * 1.5, 1)); if (ad < -28) qt = 45;
   let pt;
   if (fr) { pt = Math.sign(ix) * Math.pow(x, 1.35) * rr * clamp(Math.pow(V / P.vr, 2) * 1.1, .2, 1); if (S.rt <= 0 && Math.abs(S.th) < 60 * RAD) pt = angd((Math.abs(angd(S.rh)) < 6 * RAD ? 0 : S.rh) - S.ph) / RAD * 2; }
-  else { const st = Math.max(sst(35, 55, Math.abs(S.th) / RAD), sst(95, 120, Math.abs(angd(S.ph)) / RAD)) * sst(.08, .35, Math.abs(sy)); pt = clamp((Math.sign(ix) * 80 * Math.pow(Math.min(x / .9, 1), .85) - angd(S.ph) / RAD) * 3.6, -200, 200) * clamp(Math.cos(S.th) * 2, .1, 1); pt = lerp(pt, ix * rr * .8, st); }  // 引いている間は勝手に水平へ戻さない
+  if (fr && S.lw > 0) { pt = lerp(pt, clamp(-angd(S.ph) / RAD * 3, -rr, rr), S.lw); if (S.lw > .3) S.rh = S.ph; }
+  if (!fr) { const st = Math.max(sst(35, 55, Math.abs(S.th) / RAD), sst(95, 120, Math.abs(angd(S.ph)) / RAD)) * sst(.08, .35, Math.abs(sy)); pt = clamp((Math.sign(ix) * 80 * Math.pow(Math.min(x / .9, 1), .85) - angd(S.ph) / RAD) * 3.6, -200, 200) * clamp(Math.cos(S.th) * 2, .1, 1); pt = lerp(pt, ix * rr * .8, st); }  // 引いている間は勝手に水平へ戻さない
   S.aq += (qt - S.aq) * (1 - Math.exp(-dt * LQ)); S.ap += (pt + S.stall * Math.sin(U.uT.value * 5) * 18 - S.ap) * (1 - Math.exp(-dt * LP)); const k = w * dt * RAD; spin(S.aq * k, be / RAD * 3 * k, S.ap * k); S.q = S.aq; S.pr = S.ap;
 }
 // 迎え角の制限を外した飛び方：機首の向きを、進む向きと関係なく回す
@@ -177,9 +191,9 @@ function camera(dt) {
 }
 function pose(dt) {
   eul.set(S.th, -S.psi, -S.ph); plane.quaternion.setFromEuler(eul); plane.position.copy(S.p); plane.position.y += S.bob; const p = plane.userData, e = 1 - Math.exp(-dt * 12);
-  for (const [o, x, kx = 0, ky = 0, kf = 0, ks = 0, kh = 0, kb = 0] of p.surf) o.rotation[x] += (IN.x * kx + IN.y * ky + S.flap * kf + Math.max(S.sp, S.bk * .7) * ks + S.hv * kh + S.bk * kb - o.rotation[x]) * e;
+  for (const [o, x, kx = 0, ky = 0, kf = 0, ks = 0, kh = 0, kb = 0] of p.surf) o.rotation[x] += ((x === 'y' ? clamp(IN.x + IN.r * 1.6, -1.6, 1.6) : IN.x) * kx + IN.y * ky + S.flap * kf + Math.max(S.sp, S.bk * .7) * ks + S.hv * kh + S.bk * kb - o.rotation[x]) * e;
   if (p.legs) for (const [o, rx, rz] of p.legs) { const q = 1 - sst(0, 1, S.gd); o.rotation.x = rx * q; o.rotation.z = rz * q; o.visible = S.gd > .03; }
-  for (const w of p.wheels) w.children[0].rotation.x -= S.wr * dt * (P.retract ? .35 : 1); if (!S.gnd) S.wr *= Math.exp(-dt * .6); if (p.steer) p.steer.rotation.y = S.gnd ? -IN.x * .4 : 0;
+  for (const w of p.wheels) w.children[0].rotation.x -= S.wr * dt * (P.retract ? .35 : 1); if (!S.gnd) S.wr *= Math.exp(-dt * .6); if (p.steer) p.steer.rotation.y = S.gnd ? -clamp(IN.x + IN.r, -1, 1) * .4 : 0;
   S.ab += ((P.snd === 'fighter' && mode === 'fly' ? sst(.86, .98, S.pw) * (1 - S.hv) : 0) - S.ab) * (1 - Math.exp(-dt * 5)); if (p.flames) for (const o of p.flames) { const q = Math.max(S.ab, S.hv * .3); o.visible = q > .01; o.material.uniforms.o.value = q * 1.5; o.material.uniforms.t.value += dt; o.scale.set(1, 1, .5 + q * .6); }
   const rp = mode === 'menu' ? 0 : .22 + S.pw * .78; S.rpm += (rp - S.rpm) * (1 - Math.exp(-dt * 2)); if (p.fans) for (const o of p.fans) o.rotation.z += Math.min(S.rpm * 60, 17) * dt; if (p.lift) p.lift.rotation.y += S.hv * 18 * dt; if (p.prop) { p.prop.rotation.z += Math.min(S.rpm * 110, 19) * dt; p.prop.visible = S.rpm < .85; } const o = sst(.1, .5, S.rpm);
   const lg = .35 + .65 * clamp(W.hemi.color.g + W.sun.color.g * .25, 0, 1); for (const d of [p.disc, pit.disc]) if (d) { d.material.uniforms.o.value = o; d.material.uniforms.a.value += dt * (7 + S.rpm * 5); d.material.uniforms.l.value.setScalar(lg * lg); }
@@ -193,6 +207,7 @@ function hud(dt) {
   if (sayT > 0 && (sayT -= dt) <= 0) $('msg').style.opacity = 0;
   vt.copy(S.v).normalize(); const vis = !S.gnd && S.V > 15 && !S.dead; if (vis) { vt.multiplyScalar(600).add(S.p).project(cam); } $('fpv').style.visibility = vis && vt.z < 1 ? 'visible' : 'hidden'; if (vis) $('fpv').style.transform = `translate(${((vt.x * .5 + .5) * SW).toFixed(1)}px,${((-vt.y * .5 + .5) * SH).toFixed(1)}px)`;
   const wn = S.warn > .12 && !S.dead; if ($('warn').hidden === wn) { $('warn').hidden = !wn; stage.classList.toggle('shake', wn); if (wn) navigator.vibrate?.([60, 40, 60]); } $('edge').style.opacity = wn ? .35 + .65 * S.warn : 0; if (wn) { const s = S.stall > .1 ? '操縦桿を前へ倒して機首を下げる' : '機首をゆるめて、出力を上げる'; if ($('warnt').textContent !== s) { $('warnt').textContent = s; $('warn').firstChild.textContent = S.stall > .1 ? '失速' : '失速注意'; } }
+  if (!tipR && !S.gnd && S.kind === 'takeoff' && S.air > 7 && S.agl > 40 && !S.hov) { tipR = 1; if ((cfg.tR = (cfg.tR || 0) + 1) < 3) { save(); say('左を横に倒すと、傾けずに向きだけ変わる', 4); } }
   if (S.gnd && !cue && !S.hov && S.thr > .5 && S.V > P.vr && !S.land) { cue = true; say('手前に引いて、離陸', 2.4); } if (S.gnd && S.V < 10) cue = false;
   if ((hT += dt) < .09) return; hT = 0; const un = units(), T = (i, v) => { const e = $(i); if (e.textContent !== v) e.textContent = v; };
   T('iS', String(Math.round(S.V * un.sk))); T('iA', String(Math.max(0, Math.round((S.p.y - P.gear) * un.ak)))); const vv = S.v.y * un.vk; T('iV', (vv > 0 ? '+' : '') + (un.ft ? Math.round(vv / 10) * 10 : (Math.abs(vv) < .05 ? 0 : vv).toFixed(1))); T('uS', un.sn); T('uA', un.an); T('uV', un.vn);
@@ -211,20 +226,27 @@ function card() { const L = S.land, un = units(); $('cT').textContent = L.rw ? `
 const held = {}; let sc = null;
 function lever() { const h = $('lever').clientHeight || 180; $('knobL').style.bottom = 6 + S.thr * (h - 60) + 'px'; $('fill').style.height = S.thr * (h - 60) + 'px'; if (S.hov) { const v = climb(); $('knobL').textContent = Math.abs(v) < .05 ? '停止' : (v > 0 ? '▲' : '▼') + Math.abs(v).toFixed(0 + (Math.abs(v) < 3)); } else $('knobL').textContent = Math.round(S.thr * 100); }
 function hovUI() { $('bHov').hidden = !P.vtol; $('bHov').textContent = S.hov ? '前進' : 'ホバー'; $('bHov').classList.toggle('on', S.hov); $('capL').textContent = S.hov ? '上下' : '出力'; stage.classList.toggle('hov', S.hov); }
-function hover() { if (!P.vtol || S.dead) return; S.hov = !S.hov; if (S.hov) { S.thr = .5; S.tr = false; if (tipH++ < 2) say('左で上下、右で前後と向き。離すと止まる', 4.5); } else { S.thr = .9; S.tr = !S.gnd; } held.zl = null; hovUI(); lever(); }
-let tipH = 0, tipB = 0, brk = () => { };
+function hover() { if (!P.vtol || S.dead) return; S.hov = !S.hov; if (S.hov) { S.thr = .5; S.tr = false; if (tipH++ < 2) say('左で上下、右で前後と向き。離すと止まる', 4.5); } else { S.thr = .9; S.tr = !S.gnd; } held.zl = null; homeL(); hovUI(); lever(); }
+let tipH = 0, tipB = 0, tipR = 0, landTip = false, brk = () => { };
+function rudDraw() { const k = $('knobL'); k.style.transform = IN.r ? `translateX(${(IN.r * 17).toFixed(1)}px)` : ''; k.classList.toggle('l', IN.r < 0); k.classList.toggle('r', IN.r > 0); }
 function stickDraw() { const R = $('stick').clientWidth / 2 - 30; $('knobR').style.transform = `translate(${IN.x * R}px,${(cfg.inv ? -1 : 1) * IN.y * R}px)`; }
 function home() { $('stick').style.transform = ''; IN.x = IN.y = 0; stickDraw(); }
+function homeL() { IN.r = 0; rudDraw(); }
 for (const id of ['zl', 'zr']) {
-  const e = $(id); e.addEventListener('pointerdown', v => { if (held[id] || mode !== 'fly') return; v.preventDefault(); aud.start(); try { e.setPointerCapture(v.pointerId); } catch { } const [x, y] = pt(v); held[id] = { i: v.pointerId, x, y, t: S.thr };
+  const e = $(id); e.addEventListener('pointerdown', v => { if (held[id] || mode !== 'fly') return; v.preventDefault(); aud.start(); try { e.setPointerCapture(v.pointerId); } catch { } const [x, y] = pt(v); held[id] = { i: v.pointerId, x, y, t: S.thr, px: x, py: y };
     if (id === 'zr') { const R = $('stick').clientWidth / 2, st = getComputedStyle(stage), cx = SW - 28 - R - parseFloat(getComputedStyle($('stick')).right) + 28, cy = SH - R - parseFloat(getComputedStyle($('stick')).bottom), nx = clamp(x, SW * .55, SW - R * .7), ny = clamp(y, SH * .3, SH - R * .75); held[id].x = nx; held[id].y = ny; $('stick').style.transform = `translate(${nx - cx}px,${ny - cy}px)`; drag(id, x, y); } });
-  const drag = (i, x, y) => { const h = held[i]; if (i === 'zl') { let t = h.t + (h.y - y) / Math.max(($('lever').clientHeight - 60) * .95, 60); t = clamp(t, 0, 1); S.thr = t < .03 ? 0 : t > .97 ? 1 : t; lever(); } else { const R = $('stick').clientWidth / 2 - 14; let a = (x - h.x) / R, b = (y - h.y) / R; const m = Math.hypot(a, b); if (m > 1) { a /= m; b /= m; } const dz = q => Math.abs(q) < .05 ? 0 : (q - Math.sign(q) * .05) / .95; IN.x = dz(a); IN.y = dz(b) * (cfg.inv ? -1 : 1); stickDraw(); } };
+  const drag = (i, x, y) => { const h = held[i]; if (i === 'zl') { const mx = Math.abs(x - h.px), my = Math.abs(y - h.py), D0 = 11;
+      // 横の基準は、上下に動かしている間だけ指についてくる（出力の操作で向きが変わらないように）
+      if (!IN.r) h.x += clamp(x - h.x, -my * .6, my * .6);
+      const dx = x - h.x, lim = dx < 0 ? clamp(h.x - D0 - 16, 24, 44) : 44; IN.r = Math.abs(dx) < D0 ? 0 : clamp((dx - Math.sign(dx) * D0) / lim, -1, 1);
+      // 向きを変えている間は、少しの上下ぶれで出力を動かさない
+      h.t = clamp(h.t + (h.py - y) / Math.max(($('lever').clientHeight - 60) * .95, 60) * (IN.r && mx >= my ? .15 : IN.r ? .6 : 1), 0, 1); h.px = x; h.py = y; const t = h.t; S.thr = t < .03 ? 0 : t > .97 ? 1 : t; lever(); rudDraw(); } else { const R = $('stick').clientWidth / 2 - 14; let a = (x - h.x) / R, b = (y - h.y) / R; const m = Math.hypot(a, b); if (m > 1) { a /= m; b /= m; } const dz = q => Math.abs(q) < .05 ? 0 : (q - Math.sign(q) * .05) / .95; IN.x = dz(a); IN.y = dz(b) * (cfg.inv ? -1 : 1); stickDraw(); } };
   e.addEventListener('pointermove', v => { if (held[id]?.i === v.pointerId) { v.preventDefault(); drag(id, ...pt(v)); } });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, v => { if (held[id]?.i === v.pointerId) { held[id] = null; if (id === 'zr') home(); } });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, v => { if (held[id]?.i === v.pointerId) { held[id] = null; id === 'zr' ? home() : homeL(); } });
 }
 addEventListener('touchmove', e => { if (!e.target.closest?.('#menu')) e.preventDefault(); }, { passive: false }); addEventListener('contextmenu', e => e.preventDefault());
 const keys = {}; addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && mode === 'fly') e.preventDefault(); if (e.repeat) return; keys[k] = 1; if (mode === 'fly') { aud.start(); if (k === 'v') view(); if (k === 'r') go('final'); if (k === 't') go('takeoff'); if (k === 'h') hover(); if (k === 'b' || k === ' ') brk(true); } if (k === 'escape') mode === 'fly' ? menu() : mode === 'menu' && !$('bBack').hidden && back(); }); addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = 0; if (k === 'b' || k === ' ') brk(false); });
-function keyb(dt) { const x = (keys.arrowright || 0) - (keys.arrowleft || 0), y = ((keys.arrowdown || 0) - (keys.arrowup || 0)) * (cfg.inv ? -1 : 1), t = (keys.w || 0) - (keys.s || 0); if (t) { S.thr = clamp(S.thr + t * dt * .6, 0, 1); lever(); } if (!held.zr && (x || y || IN.x || IN.y)) { const k = 1 - Math.exp(-dt * 6); IN.x += (x * .85 - IN.x) * k; IN.y += (y * .75 - IN.y) * k; if (!x && Math.abs(IN.x) < .01) IN.x = 0; if (!y && Math.abs(IN.y) < .01) IN.y = 0; stickDraw(); } }
+function keyb(dt) { const x = (keys.arrowright || 0) - (keys.arrowleft || 0), y = ((keys.arrowdown || 0) - (keys.arrowup || 0)) * (cfg.inv ? -1 : 1), t = (keys.w || 0) - (keys.s || 0), ya = (keys.d || 0) - (keys.a || 0); if (!held.zl && (ya || IN.r)) { IN.r += (ya * .85 - IN.r) * (1 - Math.exp(-dt * 7)); if (!ya && Math.abs(IN.r) < .01) IN.r = 0; rudDraw(); } if (t) { S.thr = clamp(S.thr + t * dt * .6, 0, 1); lever(); } if (!held.zr && (x || y || IN.x || IN.y)) { const k = 1 - Math.exp(-dt * 6); IN.x += (x * .85 - IN.x) * k; IN.y += (y * .75 - IN.y) * k; if (!x && Math.abs(IN.x) < .01) IN.x = 0; if (!y && Math.abs(IN.y) < .01) IN.y = 0; stickDraw(); } }
 
 // ---- 機体 ----
 function setPlane(id) {
@@ -241,13 +263,13 @@ function menuDraw() {
   const seg = (id, o, cur, fn) => { $(id).innerHTML = o.map(([v, t]) => `<button id="${id}-${v}" aria-pressed="${v === cur}">${t}</button>`).join(''); o.forEach(([v]) => $(`${id}-${v}`).onclick = () => { fn(v); save(); menuDraw(); }); };
   RWYS.forEach(r => $('rw-' + r.id).onclick = () => { cfg.rw = r.id; save(); menuDraw(); setWind(); spawn('takeoff'); $('bBack').hidden = true; });
   seg('sTime', Object.entries(TIMES).map(([k, t]) => [k, t.n]), cfg.time, v => { cfg.time = v; W.setTime(v); }); seg('sWind', [[0, 'なし'], [1, '弱い'], [2, '強い']], cfg.wind, v => { cfg.wind = v; setWind(); });
-  $('set').innerHTML = [['inv', '操縦桿', [[false, '手前で上昇'], [true, '奥で上昇']]], ['unit', '単位'], ['guide', '進入の道しるべ', [[true, 'あり'], [false, 'なし']]], ['assist', '接地の補助', [[true, 'あり'], [false, 'なし']]], ['snd', '音', [[true, 'あり'], [false, 'なし']]]].map(([k, n]) => `<div class="row" style="grid-template-columns:8em minmax(0,1fr)"><span>${n}</span><div class="seg" id="s-${k}"></div></div>`).join('');
+  $('set').innerHTML = [['inv', '操縦桿', [[false, '手前で上昇'], [true, '奥で上昇']]], ['unit', '単位'], ['guide', '進入の道しるべ', [[true, 'あり'], [false, 'なし']]], ['assist', '着陸の補助', [[true, 'あり'], [false, 'なし']]], ['snd', '音', [[true, 'あり'], [false, 'なし']]]].map(([k, n]) => `<div class="row" style="grid-template-columns:8em minmax(0,1fr)"><span>${n}</span><div class="seg" id="s-${k}"></div></div>`).join('');
   seg('s-inv', [[false, '手前で上昇'], [true, '奥で上昇']], cfg.inv, v => cfg.inv = v); seg('s-unit', [['km', 'km/h・m'], ['kf', 'km/h・ft'], ['kt', 'kt・ft']], cfg.unit, v => cfg.unit = v); for (const k of ['guide', 'assist', 'snd']) seg('s-' + k, [[true, 'あり'], [false, 'なし']], cfg[k], v => { cfg[k] = v; aud.mute(); });
 }
 function menu() { mode = 'menu'; brk(false); if (S.hov) { S.thr = .5; } $('menu').hidden = false; $('hud').hidden = true; $('card').hidden = true; $('bBack').hidden = false; tab(''); menuDraw(); aud.pause(true); }
 const tab = t => { $('menu').dataset.t = t; $('opt').hidden = $('rws').hidden = t !== ''; $('set').hidden = t !== 'set'; $('hang').hidden = t !== 'hang'; $('bPlane').hidden = t !== ''; $('bSet').textContent = t ? 'もどる' : '設定'; };
-function back() { mode = 'fly'; $('menu').hidden = true; $('hud').hidden = false; camInit = true; aud.start(); aud.pause(false); home(); lever(); last = 0; }
-function go(kind) { setWind(); spawn(kind); back(); cue = false; $('flash').style.opacity = 0; if ((tips[cfg.plane] = (tips[cfg.plane] || 0) + 1) < 3) say(kind === 'final' ? 'そのまま真っすぐ。高さは出力、向きは操縦桿' : '左の出力を上げて、滑走をはじめる', 4); }
+function back() { mode = 'fly'; $('menu').hidden = true; $('hud').hidden = false; camInit = true; aud.start(); aud.pause(false); home(); homeL(); lever(); last = 0; }
+function go(kind) { setWind(); spawn(kind); back(); cue = false; $('flash').style.opacity = 0; if ((tips[cfg.plane] = (tips[cfg.plane] || 0) + 1) < 3) say(kind === 'final' ? 'そのまま真っすぐ。高さは出力、ずれたら操縦桿を横へ' : '左の出力を上げて、滑走をはじめる', 4); }
 const view = () => { cfg.view = cfg.view === 'pit' ? 'chase' : 'pit'; save(); vbtn(); camInit = true; }, vbtn = () => { $('bView').textContent = cfg.view === 'pit' ? '外から' : '操縦席'; $('ins').style.visibility = cfg.view === 'pit' && SW > SH ? 'hidden' : 'visible'; };
 $('goTo').onclick = $('bTo').onclick = $('cT2').onclick = () => go('takeoff'); $('goLd').onclick = $('bLd').onclick = $('cL').onclick = () => go('final'); $('bHov').onclick = hover;
 { const e = $('bBrk'), on = v => { S.bkOn = v; e.classList.toggle('on', v); if (v && P.acro && !S.gnd && (tipB = tipB + 1) < 4) say('押したまま手前いっぱいに引くと、コブラ', 3); }; let id = null; e.addEventListener('pointerdown', v => { v.preventDefault(); aud.start(); id = v.pointerId; try { e.setPointerCapture(id); } catch { } on(true); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, v => { if (v.pointerId === id) { id = null; on(false); } }); brk = on; } $('bView').onclick = view; $('bMenu').onclick = menu; $('bBack').onclick = back; $('bSet').onclick = () => tab($('menu').dataset.t ? '' : 'set'); $('bPlane').onclick = () => tab('hang');
