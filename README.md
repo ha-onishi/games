@@ -14,6 +14,7 @@ https://ha-onishi.github.io/games/
 | おしくらペンギン | `penguin/` |
 | パリン | `parin/` |
 | ゼロイン | `zeroin/` |
+| ゾンビびより | `zombie/` |
 | 離着陸びより | `hiyori/` |
 | 無重力びより | `mujuryoku/` |
 | 悪路びより | `akuro/` |
@@ -25,3 +26,5 @@ https://ha-onishi.github.io/games/
 `hiyori/lib/` と `mujuryoku/lib/` には three.js（MIT License）を同梱しています。
 
 `akuro/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One（SIL Open Font License）を同梱しています。
+
+`zombie/lib/` には three.js（MIT License）と、使う文字だけに絞った Zen Kaku Gothic New・Barlow Semi Condensed（SIL Open Font License）を同梱しています。
