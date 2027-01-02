@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>悪路びより</title>
+<meta name="description" content="ラリーカーで岩を登り、荒れた道を自由に走る3Dドライブゲーム">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face{font-family:"Dela Gothic One";font-weight:400;font-display:swap;src:url(lib/dela-japanese.woff2) format("woff2");unicode-range:U+3000-9FFF}
+@font-face{font-family:"Dela Gothic One";font-weight:400;font-display:swap;src:url(lib/dela-latin.woff2) format("woff2");unicode-range:U+20-7E}
+/* 秋の高原: 乾いた土と金の草、朱の泥よけ、青緑の車 */
+:root{color-scheme:dark;--soil:#2b1c14;--cream:#fbf1dc;--teal:#16a39b;--red:#ea4a2a;--gold:#f0b53c;
+ --s:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),env(safe-area-inset-top,0px),14px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#e7cfa4;color:var(--cream);font:500 15px/1.5 "Hiragino Sans",sans-serif;
+ overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#stage{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="gl" aria-label="走行画面"></canvas>
+
+<style>
+#zones div{position:absolute;bottom:0;top:58px}#zL{left:0;width:29%}#zR{right:0;width:35%}#zM{left:29%;right:35%}
+.bar{position:absolute;top:10px;left:var(--s);right:var(--s);display:flex;justify-content:space-between;pointer-events:none}
+.seg{display:flex;background:rgba(43,28,20,.74);border-radius:10px;overflow:hidden;pointer-events:auto}
+.seg button{height:44px;padding:0 15px;font-weight:700;font-size:14px;white-space:nowrap;color:rgba(251,241,220,.86)}
+.seg button[aria-pressed=true]{background:var(--cream);color:var(--soil)}
+#lever{position:absolute;width:76px;height:196px;border-radius:20px;left:calc(var(--s) + 16px);bottom:24px;overflow:hidden;background:rgba(43,28,20,.50);pointer-events:none}
+#lever u{position:absolute;left:0;right:0;bottom:33%;height:0;background:var(--teal)}
+#lever u.b{bottom:auto;top:67%;background:var(--red)}
+#lever s{position:absolute;left:14px;right:14px;height:2px;background:rgba(251,241,220,.55)}
+#lever em{position:absolute;left:0;right:0;text-align:center;font-style:normal;font-weight:700;font-size:13px;line-height:1.2}
+#lever b{position:absolute;left:8px;right:8px;height:30px;margin-bottom:-15px;bottom:33%;border-radius:9px;background:var(--cream)}
+#hand{position:absolute;left:calc(var(--s) + 108px);bottom:28px;width:72px;height:72px;border-radius:50%;background:rgba(43,28,20,.66);font-weight:700;font-size:14px;line-height:1.15}
+#hand.on{background:var(--red)}
+#meter,#diag{position:absolute;pointer-events:none;text-shadow:0 1px 5px rgba(43,28,20,.8);font-weight:700;font-size:14px;line-height:1.3}
+#meter{left:calc(var(--s) + 110px);bottom:112px}#spd{font:400 42px/1 "Dela Gothic One",sans-serif}
+#steer{position:absolute;width:212px;height:70px;border-radius:35px;right:calc(var(--s) + 14px);bottom:34px;background:rgba(43,28,20,.50);pointer-events:none}
+#steer svg.ar{position:absolute;inset:0;width:100%;height:100%}
+#steer b{position:absolute;left:50%;top:6px;width:58px;height:58px;margin-left:-29px;border-radius:50%;background:var(--cream)}
+#wheel{position:absolute;width:172px;height:172px;right:calc(var(--s) + 10px);bottom:14px;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(43,28,20,.45))}
+body:not(.round) #wheel,body.round #steer{display:none}
+#diag{right:calc(var(--s) + 18px);top:64px;display:flex;align-items:flex-end;gap:10px;text-align:right}#diag svg{height:104px;width:76px;overflow:visible}#diag p{margin:0 0 2px;white-space:nowrap}
+#under b{display:block;font:400 26px/1.1 "Dela Gothic One",sans-serif}#under.near{color:#ffd76a}#under.hit{color:#ffb19c}
+#tilt{display:block;font-size:13px;margin-top:2px}#stepc output{display:grid;place-items:center;min-width:8.2em;font-weight:700;font-size:14px;white-space:nowrap}#stepc button{font-size:20px;padding:0 16px}#stepc button:disabled{opacity:.35}body:not(.climb) #stepc{display:none}
+@media(max-width:720px){.bar .seg button{padding:0 9px;font-size:13px}#stepc output{min-width:7em;font-size:13px}#stepc button{padding:0 12px}}
+#tip{position:absolute;left:50%;top:66px;transform:translateX(-50%);background:rgba(43,28,20,.80);border-radius:10px;padding:8px 14px;font-weight:700;font-size:14px;max-width:54%;width:max-content;text-align:center;text-wrap:balance;opacity:0;transition:opacity .3s;pointer-events:none}
+#tip.on{opacity:1}
+.title .hud{display:none!important}
+#set{position:absolute;inset:0;display:grid;place-items:center;background:rgba(43,28,20,.55);padding:10px}#set[hidden]{display:none}
+#set>div{background:var(--soil);border-radius:16px;padding:14px 18px;display:grid;gap:9px;max-height:100%;overflow:auto}
+#set .row,#intro .row{display:flex;align-items:center;gap:12px}#set .row>span,#intro .row>span{width:5.4em;font-weight:700;color:var(--gold);flex:none}
+#set .seg,#intro .seg{background:rgba(251,241,220,.14)}
+#back{height:46px;border-radius:10px;background:var(--red);color:#fff;font-weight:700;font-size:16px}
+@media(max-height:350px){#diag svg{height:84px;width:62px}#wheel{width:150px;height:150px}}
+</style>
+<div id="zones" class="hud"><div id="zL"></div><div id="zM"></div><div id="zR"></div></div>
+<div class="bar hud">
+ <div class="seg" id="spots" role="group" aria-label="場所"><button data-v="plaza">荒れ地</button><button data-v="forest">林道</button><button data-v="rock">岩道</button><button data-v="climb">岩登り</button></div>
+ <div class="seg" id="stepc"><button id="sdn" aria-label="前の段">−</button><output id="sno"></output><button id="sup" aria-label="次の段">＋</button></div>
+ <div class="seg"><button id="cam">視点</button><button id="fix">復帰</button><button id="cfg">設定</button></div>
+</div>
+<div id="lever" class="hud"><u></u><u class="b"></u><s style="bottom:33%"></s><s style="bottom:61%;opacity:.5"></s><em style="top:9px">全開</em><em style="bottom:8px">ブレーキ<br>後退</em><b></b></div>
+<button id="hand" class="hud">サイド<br>ブレーキ</button>
+<div id="meter" class="hud"><div id="spd">0</div>km/h</div>
+<div id="steer" class="hud"><svg class="ar" viewBox="0 0 212 70" fill="#fbf1dc" aria-hidden="true"><path d="M26 23v24L10 35zM186 23v24l16-12z"/><path d="M105 14h2v42h-2z" opacity=".5"/></svg><b></b></div>
+<svg id="wheel" class="hud" viewBox="-100 -100 200 200" aria-hidden="true"><circle r="82" fill="rgba(43,28,20,.34)"/><path id="arc" fill="none" stroke="#f0b53c" stroke-width="6" stroke-linecap="round"/><g id="rot"><circle r="76" fill="none" stroke="#2b1c14" stroke-width="22"/><circle r="76" fill="none" stroke="#fbf1dc" stroke-width="15"/><path d="M-70 6Q-30-2-20 6M70 6Q30-2 20 6M0 22V70" fill="none" stroke="#fbf1dc" stroke-width="17"/><circle r="25" fill="#16a39b" stroke="#fbf1dc" stroke-width="5"/><path d="M-9-84H9V-67H-9z" fill="#ea4a2a"/></g></svg>
+<div id="diag" class="hud"><p><span id="under">床下<b>30cm</b></span><span id="tilt"></span></p>
+ <svg viewBox="0 0 82 112" aria-hidden="true"><path d="M24 14q17-9 34 0l3 24v44l-3 20q-17 6-34 0l-3-20V38z" fill="rgba(43,28,20,.62)" stroke="#fbf1dc" stroke-width="2"/><path d="M28 42q13-5 26 0l-2 9H30zM30 82h22l2 8H28z" fill="#fbf1dc" opacity=".35"/><g id="scr" stroke="#ffb19c" stroke-width="2" stroke-linecap="round"></g><g id="whl"></g></svg></div>
+<div id="tip" role="status"></div>
+
+<style>
+#intro{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,2.6vh,18px);padding:12px calc(var(--s) + 14px);background:linear-gradient(90deg,rgba(43,28,20,.90),rgba(43,28,20,.80) 46%,rgba(43,28,20,0) 76%)}
+#intro h1{margin:0;font:400 clamp(38px,7vw,68px)/1.05 "Dela Gothic One","Hiragino Sans",sans-serif}
+#intro ul{margin:0;padding:0;list-style:none;display:grid;gap:5px;max-width:400px}
+#intro li{display:grid;grid-template-columns:5.2em 1fr;gap:10px}
+#intro li b{color:var(--gold);font-weight:700}
+.go{display:flex;gap:8px;flex-wrap:wrap}
+.go button{height:52px;padding:0 20px;border-radius:10px;background:var(--cream);color:var(--soil);font-weight:700;font-size:16px}
+.go button:first-child{background:var(--red);color:#fff}
+.go button:disabled{opacity:.45}
+#load{height:6px;max-width:320px;border-radius:3px;background:rgba(251,241,220,.25);overflow:hidden}#load b{display:block;height:100%;width:3%;background:var(--gold)}
+body:not(.title) #intro{display:none}
+@media(max-height:360px){#intro{font-size:14px;line-height:1.4}.go button{height:46px}}
+</style>
+<section id="intro">
+ <h1>悪路びより</h1>
+ <ul>
+  <li><b>左の親指</b><span>上でアクセル、下でブレーキ。止まってから、もう一度下げると後退</span></li>
+  <li><b>右の親指</b><span>ハンドル</span></li>
+  <li><b>真ん中</b><span>スワイプで周りを見回す</span></li>
+ </ul>
+ <div class="row"><span>ハンドル</span><div class="seg" data-set="wheel" role="group" aria-label="ハンドルの種類"><button data-v="slide">左右に動かす</button><button data-v="round">くるくる回す</button></div></div>
+ <div id="load" role="progressbar" aria-label="地形を準備中"><b></b></div>
+ <div class="go"><button data-v="climb" disabled>岩登り</button><button data-v="plaza" disabled>荒れ地</button><button data-v="forest" disabled>林道</button><button data-v="rock" disabled>岩道</button></div>
+</section>
+
+<section id="set" hidden><div>
+ <div class="row"><span>ハンドル</span><div class="seg" data-set="wheel"><button data-v="slide">左右に動かす</button><button data-v="round">くるくる回す</button></div></div>
+ <div class="row"><span>荒れ具合</span><div class="seg" data-set="rough"><button data-v="0.6">荒れ</button><button data-v="1">大荒れ</button><button data-v="1.45">激荒れ</button></div></div>
+ <div class="row"><span>車の性格</span><div class="seg" data-set="char"><button data-v="easy">素直</button><button data-v="mid">中間</button><button data-v="wild">暴れる</button></div></div>
+ <div class="row"><span>エンジン音</span><div class="seg" data-set="sound"><button data-v="clear">澄んだ</button><button data-v="deep">太い</button><button data-v="raw">荒い</button><button data-v="off">なし</button></div></div>
+ <button id="back">走りに戻る</button>
+</div></section>
+</div>
+
+<script>document.body.classList.add('title')</script>
+<script src="lib/three.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/view.js"></script>
+</body>
+</html>

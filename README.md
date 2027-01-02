@@ -16,9 +16,12 @@ https://ha-onishi.github.io/games/
 | ゼロイン | `zeroin/` |
 | 離着陸びより | `hiyori/` |
 | 無重力びより | `mujuryoku/` |
+| 悪路びより | `akuro/` |
 
 サーバーへのデータ送信はありません。自己ベスト、進み具合、設定だけを、遊ぶ人のブラウザ内に保存します。
 
 `parin/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One・Zen Maru Gothic（SIL Open Font License）を同梱しています。
 
 `hiyori/lib/` と `mujuryoku/lib/` には three.js（MIT License）を同梱しています。
+
+`akuro/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One（SIL Open Font License）を同梱しています。
