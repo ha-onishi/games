@@ -485,7 +485,7 @@ function land(r){
   else if(!s.body){const p=z.torso.worldToLocal(r.pt.clone());s.body=1;s.hx=clamp(p.x,-.11,.11);s.hy=clamp(p.y,.1,.45);s.stun=1.3;say('胴に穴があいた。もう1発で真っ二つ。')}
   else if(!s.cut){halve(z);s.cut=1;s.legs=[2,2];s.stun=.5;say('真っ二つ。上半身だけではって来る。')}
   else{s.stun=1;say('胴に命中。あとは頭だけ。')}
- }else{G.clean=false;puff(r.pt,opt.time?'#8fa3a0':'#e6c795',1.1,1.1,5,.5);burst(r.pt,5,['#9a7a4c'],2.5,.05,2);if(!r.miss)say('外れ。近くにゾンビはいない。')}
+ }else{G.clean=false;if(r.miss){puff(r.pt,opt.time?'#8fa3a0':'#e6c795',.3,.45,2,.15)}else{puff(r.pt,opt.time?'#8fa3a0':'#e6c795',1.1,1.1,5,.5);burst(r.pt,5,['#9a7a4c'],2.5,.05,2)}if(!r.miss)say('外れ。近くにゾンビはいない。')}
  ui()}
 // 弾がゾンビの距離を通り過ぎた瞬間。頭からのズレを印にし、外れた原因を1つだけ伝える
 const way=([x,y],f)=>[[y,'下','上'],[x,'左','右']].map(([v,a,b])=>{const q=f(v);return q?(v<0?a:b)+q:''}).filter(Boolean).join('、'),cmOf=v=>Math.abs(v)<.05?'':'に'+away(v);
@@ -552,11 +552,15 @@ function strip(g){if(!pip?.p||pip.live)return;const[x,y0,w,h0]=pipBox(),y=y0+h0+
  g.fillStyle='#26301f';g.beginPath();g.arc(L,Y,4,0,TAU);g.fill();g.fillStyle='#8fb071';g.strokeStyle='#26301f';g.lineWidth=1.6;g.beginPath();g.arc(Q,Y,5.5,0,TAU);g.fill();g.stroke();g.fillStyle='#d93a12';g.beginPath();g.arc(...e,3.6,0,TAU);g.fill();
  g.fillStyle='#26301f';g.font='700 13px "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillText('弾の道',x+6,y+10);g.textAlign='right';g.fillText('頭',x+w-4,y+10)}
 // 弾の筋と、頭からのズレ
+const DOT=document.createElement('canvas');
 function traceHud(g,cx,cy,R,k){
- if(trail){const r=trail.r,T0=Math.min(trail.t,r.t),f=clamp((r.t+2.4-trail.t)/.8,0,1),cross=r.miss?Math.min(r.miss.s,r.s):r.s;let now=0;for(const q of trail.p){if(q[3]>T0)break;now=q[4]}now=Math.min(now,r.s);
+ if(trail){const r=trail.r,T0=Math.min(trail.t,r.t),f=clamp((r.t+3.6-trail.t)/.8,0,1),cross=r.miss?Math.min(r.miss.s,r.s):r.s;let now=0;for(const q of trail.p){if(q[3]>T0)break;now=q[4]}now=Math.min(now,r.s);
   const P=s=>{const a=at(trail.p,s);return inLens(V.set(a[0],a[1],a[2]))};
-  // 薄い色の円を重ねる。奥へいくほど小さく、重なりが濃くなる
-  const st=Math.max(12,cross/46),u=FAR?190:115;g.fillStyle='rgba(255,186,112,'+.08*f+')';for(let s=36;s<=Math.min(now,cross);s+=st){const[x,y]=P(s);if(Math.hypot(x-cx,y-cy)>R*1.2)continue;g.beginPath();g.arc(x,y,clamp(u/s*k,3.5,34),0,TAU);g.fill()}
+  // 薄い色の円をたどらせる。奥へいくほど小さい。重なった所は奥の円だけを残すので、色が積み上がらない
+  const u=FAR?137:83,S0=[];let last=null;for(let s=Math.min(cross,r.s);s>34;s-=Math.max(2,cross/260)){const[x,y]=P(s),q=clamp(u/s*k,4,46);if(Math.hypot(x-cx,y-cy)>R+q)break;if(last&&q<last.q*1.55&&Math.hypot(x-last.x,y-last.y)<q+last.q)continue;S0.push(last={x,y,q,s})}
+  const d=g.canvas.width/g.canvas.clientWidth;if(DOT.width!==g.canvas.width||DOT.height!==g.canvas.height){DOT.width=g.canvas.width;DOT.height=g.canvas.height}const o=DOT.getContext('2d');o.setTransform(d,0,0,d,0,0);o.clearRect(0,0,g.canvas.clientWidth,g.canvas.clientHeight);
+  for(let i=S0.length;i--;){const c=S0[i];if(c.s>now)continue;const a=mix(.14,.42,1-i/Math.max(1,S0.length-1));o.beginPath();o.arc(c.x,c.y,c.q,0,TAU);o.globalCompositeOperation='destination-out';o.fillStyle='#000';o.fill();o.globalCompositeOperation='source-over';o.fillStyle='rgba(255,244,214,'+a+')';o.fill();o.strokeStyle='rgba(255,244,214,.14)';o.lineWidth=1;o.stroke()}
+  g.save();g.globalAlpha=f;g.drawImage(DOT,0,0,g.canvas.clientWidth,g.canvas.clientHeight);g.restore();
   if(trail.t<r.t){const[x,y]=P(now);g.fillStyle='#fffbe8';g.beginPath();g.arc(x,y,3.4,0,TAU);g.fill()}}
  if(!mark||mark.z.s.dead)return;
  const d=V.copy(mark.z.root.position).sub(mark.root).clone(),H=inLens(mark.head.clone().add(d)),P=inLens(mark.pt.clone().add(d)),u=k*1e3/mark.s,[ox,oy]=mark.off,f=clamp((HOLD-mark.t)/.6,0,1),q=Math.min(1,mark.t/.3);g.save();g.globalAlpha=f;
@@ -564,7 +568,7 @@ function traceHud(g,cx,cy,R,k){
  const out=Math.hypot(P[0]-cx,P[1]-cy)>R*.93;
  if(!out){g.strokeStyle='rgba(255,226,172,.8)';g.lineWidth=1.3;g.lineCap='round';g.beginPath();g.moveTo(...H);g.lineTo(H[0],P[1]);g.lineTo(...P);g.stroke()
   ring(P[0],P[1],5+(1-q)**2*R*.25,'#ff5327',2);g.fillStyle='#120c07';g.beginPath();g.arc(P[0],P[1],2.6,0,TAU);g.fill();
-  const near=Math.hypot(P[0]-H[0],P[1]-H[1])<30,pr=pipBox(),sx=ox<0||pip&&H[0]-76<pr[0]+pr[2]?1:-1;if(Math.abs(oy)>=.05)tag(g,(oy<0?'下':'上')+away(oy),H[0]+sx*(near?52:36),near?P[1]:Math.hypot(H[0]-cx,H[1]-cy)>R*.75?P[1]+Math.sign(H[1]-P[1])*46:(H[1]+P[1])/2);if(Math.abs(ox)>=.05)tag(g,(ox<0?'左':'右')+away(ox),near?P[0]-sx*36:(H[0]+P[0])/2,P[1]+(oy<0?19:-19))}
+  const lx=clamp(P[0]+(ox<0?-46:46),cx-R+34,cx+R-34),hy=Math.abs(oy)>=.05,hx=Math.abs(ox)>=.05;if(hx)tag(g,(ox<0?'左':'右')+away(ox),lx,P[1]);if(hy)tag(g,(oy<0?'下':'上')+away(oy),hx?ox<0?Math.max(H[0],P[0]+54):Math.min(H[0],P[0]-54):H[0]+46,hx?P[1]+(oy<0?23:-23):P[1])}
  else{const a=Math.atan2(P[1]-cy,P[0]-cx),x=cx+Math.cos(a)*R*.84,y=cy+Math.sin(a)*R*.84;arrow(g,x,y,a,'#ff5327',1.3);tag(g,way([ox,oy],v=>Math.abs(v)<.05?'':away(v)),cx+Math.cos(a)*R*.55,cy+Math.sin(a)*R*.62)}
  g.restore()}
 function hud(dt){
