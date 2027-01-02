@@ -19,6 +19,7 @@ https://ha-onishi.github.io/games/
 | 無重力びより | `mujuryoku/` |
 | 悪路びより | `akuro/` |
 | フォーミュラびより | `formula/` |
+| ビヨーンびより | `biyon/` |
 | ピタ軌道 | `kidou/` |
 
 サーバーへのデータ送信はありません。自己ベスト、進み具合、設定だけを、遊ぶ人のブラウザ内に保存します。
@@ -30,3 +31,5 @@ https://ha-onishi.github.io/games/
 `akuro/lib/` と `formula/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One（SIL Open Font License）を同梱しています。
 
 `zombie/lib/` には three.js（MIT License）と、使う文字だけに絞った Zen Kaku Gothic New・Barlow Semi Condensed（SIL Open Font License）を同梱しています。
+
+`biyon/lib/` には three.js（MIT License）と、使う文字だけに絞った Dela Gothic One・Zen Kaku Gothic New（SIL Open Font License）を同梱しています。
