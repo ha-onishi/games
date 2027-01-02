@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>悪路びより</title>
-<meta name="description" content="ラリーカーで岩を登り、荒れた道を自由に走る3Dドライブゲーム">
+<meta name="description" content="ラリーカーやSUVで岩を登り、荒れた道を走る3Dドライブゲーム。門を順に抜ける競技もある">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 body:not(.round) #wheel,body.round #steer{display:none}
 #diag{right:calc(var(--s) + 18px);top:64px;display:flex;align-items:flex-end;gap:10px;text-align:right}#diag svg{height:104px;width:76px;overflow:visible}#diag p{margin:0 0 2px;white-space:nowrap}
 #under b{display:block;font:400 26px/1.1 "Dela Gothic One",sans-serif}#under.near{color:#ffd76a}#under.hit{color:#ffb19c}
-#tilt{display:block;font-size:13px;margin-top:2px}#stepc output{display:grid;place-items:center;min-width:8.2em;font-weight:700;font-size:14px;white-space:nowrap}#stepc button{font-size:20px;padding:0 16px}#stepc button:disabled{opacity:.35}body:not(.climb) #stepc{display:none}
+#tilt{display:block;font-size:13px;margin-top:2px}#stepc output{display:grid;place-items:center;min-width:8.2em;font-weight:700;font-size:14px;white-space:nowrap}#stepc button{font-size:20px;padding:0 16px}#stepc button:disabled{opacity:.35}body:not(.climb):not(.trial) #stepc{display:none}body.trial #stepc output{min-width:5.2em}
 @media(max-width:720px){.bar .seg button{padding:0 9px;font-size:13px}#stepc output{min-width:7em;font-size:13px}#stepc button{padding:0 12px}}
 #tip{position:absolute;left:50%;top:66px;transform:translateX(-50%);background:rgba(43,28,20,.80);border-radius:10px;padding:8px 14px;font-weight:700;font-size:14px;max-width:54%;width:max-content;text-align:center;text-wrap:balance;opacity:0;transition:opacity .3s;pointer-events:none}
 #tip.on{opacity:1}
@@ -60,21 +60,23 @@ body:not(.round) #wheel,body.round #steer{display:none}
 #set .row,#intro .row{display:flex;align-items:center;gap:12px}#set .row>span,#intro .row>span{width:5.4em;font-weight:700;color:var(--gold);flex:none}
 #set .seg,#intro .seg{background:rgba(251,241,220,.14)}
 #back{height:46px;border-radius:10px;background:var(--red);color:#fff;font-weight:700;font-size:16px}
+@media(max-height:440px){#set>div{padding:12px 16px;gap:9px 20px;grid-template-columns:auto auto}#set .row>span{width:5em}#set .row{gap:8px}#set .seg button{padding:0 11px}#set .car,#back{grid-column:1/-1}#set .snd{grid-column:2}#set .wh{order:1}#set .car,#set .ro{order:0}#set .row{order:1}#back{order:2}}
 @media(max-height:350px){#diag svg{height:84px;width:62px}#wheel{width:150px;height:150px}}
 </style>
 <div id="zones" class="hud"><div id="zL"></div><div id="zM"></div><div id="zR"></div></div>
 <div class="bar hud">
- <div class="seg" id="spots" role="group" aria-label="場所"><button data-v="plaza">荒れ地</button><button data-v="forest">林道</button><button data-v="rock">岩道</button><button data-v="climb">岩登り</button></div>
+ <div class="seg" id="spots" role="group" aria-label="場所"><button data-v="trial">トライアル</button><button data-v="plaza">荒れ地</button><button data-v="forest">林道</button><button data-v="rock">岩道</button><button data-v="climb">岩登り</button></div>
  <div class="seg" id="stepc"><button id="sdn" aria-label="前の段">−</button><output id="sno"></output><button id="sup" aria-label="次の段">＋</button></div>
  <div class="seg"><button id="cam">視点</button><button id="fix">復帰</button><button id="cfg">設定</button></div>
 </div>
-<div id="lever" class="hud"><u></u><u class="b"></u><s style="bottom:33%"></s><s style="bottom:61%;opacity:.5"></s><em style="top:9px">全開</em><em style="bottom:8px">ブレーキ<br>後退</em><b></b></div>
+<div id="lever" class="hud"><u></u><u class="b"></u><i id="win" hidden></i><s style="bottom:33%"></s><s style="bottom:61%;opacity:.5"></s><em style="top:9px">全開</em><em style="bottom:8px">ブレーキ<br>後退</em><b></b></div>
 <button id="hand" class="hud">サイド<br>ブレーキ</button>
 <div id="meter" class="hud"><div id="spd">0</div>km/h</div>
 <div id="steer" class="hud"><svg class="ar" viewBox="0 0 212 70" fill="#fbf1dc" aria-hidden="true"><path d="M26 23v24L10 35zM186 23v24l16-12z"/><path d="M105 14h2v42h-2z" opacity=".5"/></svg><b></b></div>
 <svg id="wheel" class="hud" viewBox="-100 -100 200 200" aria-hidden="true"><circle r="82" fill="rgba(43,28,20,.34)"/><path id="arc" fill="none" stroke="#f0b53c" stroke-width="6" stroke-linecap="round"/><g id="rot"><circle r="76" fill="none" stroke="#2b1c14" stroke-width="22"/><circle r="76" fill="none" stroke="#fbf1dc" stroke-width="15"/><path d="M-70 6Q-30-2-20 6M70 6Q30-2 20 6M0 22V70" fill="none" stroke="#fbf1dc" stroke-width="17"/><circle r="25" fill="#16a39b" stroke="#fbf1dc" stroke-width="5"/><path d="M-9-84H9V-67H-9z" fill="#ea4a2a"/></g></svg>
 <div id="diag" class="hud"><p><span id="under">床下<b>30cm</b></span><span id="tilt"></span></p>
  <svg viewBox="0 0 82 112" aria-hidden="true"><path d="M24 14q17-9 34 0l3 24v44l-3 20q-17 6-34 0l-3-20V38z" fill="rgba(43,28,20,.62)" stroke="#fbf1dc" stroke-width="2"/><path d="M28 42q13-5 26 0l-2 9H30zM30 82h22l2 8H28z" fill="#fbf1dc" opacity=".35"/><g id="scr" stroke="#ffb19c" stroke-width="2" stroke-linecap="round"></g><g id="whl"></g></svg></div>
+<div id="pen" class="hud"><b>0</b><i>減点</i><span></span></div>
 <div id="tip" role="status"></div>
 
 <style>
@@ -84,38 +86,55 @@ body:not(.round) #wheel,body.round #steer{display:none}
 #intro li{display:grid;grid-template-columns:5.2em 1fr;gap:10px}
 #intro li b{color:var(--gold);font-weight:700}
 .go{display:flex;gap:8px;flex-wrap:wrap}
-.go button{height:52px;padding:0 20px;border-radius:10px;background:var(--cream);color:var(--soil);font-weight:700;font-size:16px}
+.go button{height:52px;padding:0 17px;border-radius:10px;background:var(--cream);color:var(--soil);font-weight:700;font-size:16px}
 .go button:first-child{background:var(--red);color:#fff}
 .go button:disabled{opacity:.45}
 #load{height:6px;max-width:320px;border-radius:3px;background:rgba(251,241,220,.25);overflow:hidden}#load b{display:block;height:100%;width:3%;background:var(--gold)}
 body:not(.title) #intro{display:none}
-@media(max-height:360px){#intro{font-size:14px;line-height:1.4}.go button{height:46px}}
+#intro .row+.row{margin-top:calc(clamp(8px,2.6vh,18px)*-.5)}#intro .row .seg button{height:40px}
+@media(max-height:385px){#intro{font-size:14px;line-height:1.35;gap:8px}#intro h1{font-size:38px}#intro ul{gap:3px}#intro .row .seg button{height:38px}.go button{height:46px}}
 </style>
 <section id="intro">
  <h1>悪路びより</h1>
  <ul>
   <li><b>左の親指</b><span>上でアクセル、下でブレーキ。止まってから、もう一度下げると後退</span></li>
   <li><b>右の親指</b><span>ハンドル</span></li>
-  <li><b>真ん中</b><span>スワイプで周りを見回す</span></li>
+  <li><b>真ん中</b><span>スワイプでカメラを動かす。2本指で遠近</span></li>
  </ul>
+ <div class="row car"><span>車</span><div class="seg" data-set="car" role="group" aria-label="車の種類"><button data-v="rally">ラリーカー</button><button data-v="suv">キャンプSUV</button><button data-v="crawl">競技SUV</button></div></div>
  <div class="row"><span>ハンドル</span><div class="seg" data-set="wheel" role="group" aria-label="ハンドルの種類"><button data-v="slide">左右に動かす</button><button data-v="round">くるくる回す</button></div></div>
  <div id="load" role="progressbar" aria-label="地形を準備中"><b></b></div>
- <div class="go"><button data-v="climb" disabled>岩登り</button><button data-v="plaza" disabled>荒れ地</button><button data-v="forest" disabled>林道</button><button data-v="rock" disabled>岩道</button></div>
+ <div class="go"><button data-v="trial" disabled>トライアル</button><button data-v="climb" disabled>岩登り</button><button data-v="plaza" disabled>荒れ地</button><button data-v="forest" disabled>林道</button><button data-v="rock" disabled>岩道</button></div>
 </section>
 
+<style>
+#win{position:absolute;left:0;right:0;background:rgba(22,163,155,.50);border-top:3px solid #f0b53c;border-bottom:2px solid #fbf1dc;pointer-events:none}#win[hidden]{display:none}#win.ng{background:#ea4a2a;border-color:#ffb19c}
+#pen{position:absolute;left:calc(var(--s) + 4px);top:60px;display:flex;align-items:baseline;gap:7px;font-weight:700;font-size:14px;pointer-events:none;text-shadow:0 1px 5px rgba(43,28,20,.8)}#pen b{font:400 32px/1.1 "Dela Gothic One",sans-serif;order:1}#pen i{font-style:normal}#pen span{order:2;margin-left:6px}#pen.ng b{color:#ffb19c}
+body:not(.trial) #pen{display:none}
+#res{position:absolute;inset:0;background:rgba(43,28,20,.97);padding:12px calc(var(--s) + 4px);display:grid;grid-template-columns:minmax(168px,26%) 1fr;gap:14px}#res[hidden]{display:none}
+#res .l{display:flex;flex-direction:column;gap:3px}#res p{margin:0;font-weight:700}#rt{color:var(--gold)}#rp{font:400 clamp(40px,13vh,60px)/1.05 "Dela Gothic One","Hiragino Sans",sans-serif}#rp.ok{color:#5fe3d6;font-size:clamp(30px,10vh,40px)}
+#rl{list-style:none;margin:4px 0 0;padding:0;font-size:14px}#rl li{display:flex;justify-content:space-between;gap:8px;line-height:1.5}#rb{font-size:13px;opacity:.9}
+#res .b{margin-top:auto;display:grid;gap:8px}#res .b button{height:46px;border-radius:10px;font-weight:700;font-size:16px;background:var(--cream);color:var(--soil)}#res .b #r2{background:var(--red);color:#fff}#res .b button:disabled{opacity:.4}
+#rc{width:100%;height:100%;display:block}
+</style>
+<section id="res" hidden><div class="l"><p id="rt"></p><b id="rp"></b><p id="ru"></p><ul id="rl"></ul><p id="rb"></p><div class="b"><button id="r2">次の区間</button><button id="r1">もう一度</button></div></div><canvas id="rc" aria-label="通った線とアクセルの記録"></canvas></section>
+
 <section id="set" hidden><div>
+ <div class="row car"><span>車</span><div class="seg" data-set="car" role="group" aria-label="車の種類"><button data-v="rally">ラリーカー</button><button data-v="suv">キャンプSUV</button><button data-v="crawl">競技SUV</button></div></div>
  <div class="row"><span>ハンドル</span><div class="seg" data-set="wheel"><button data-v="slide">左右に動かす</button><button data-v="round">くるくる回す</button></div></div>
- <div class="row"><span>荒れ具合</span><div class="seg" data-set="rough"><button data-v="0.6">荒れ</button><button data-v="1">大荒れ</button><button data-v="1.45">激荒れ</button></div></div>
+ <div class="row ro"><span>荒れ具合</span><div class="seg" data-set="rough"><button data-v="0.6">荒れ</button><button data-v="1">大荒れ</button><button data-v="1.45">激荒れ</button></div></div>
  <div class="row"><span>車の性格</span><div class="seg" data-set="char"><button data-v="easy">素直</button><button data-v="mid">中間</button><button data-v="wild">暴れる</button></div></div>
- <div class="row"><span>エンジン音</span><div class="seg" data-set="sound"><button data-v="clear">澄んだ</button><button data-v="deep">太い</button><button data-v="raw">荒い</button><button data-v="off">なし</button></div></div>
+ <div class="row"><span>目安</span><div class="seg" data-set="aid"><button data-v="on">あり</button><button data-v="off">なし</button></div></div>
+ <div class="row snd"><span>エンジン音</span><div class="seg" data-set="sound"><button data-v="clear">澄んだ</button><button data-v="deep">太い</button><button data-v="raw">荒い</button><button data-v="off">なし</button></div></div>
  <button id="back">走りに戻る</button>
 </div></section>
 </div>
 
 <script>document.body.classList.add('title')</script>
 <script src="lib/three.min.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/view.js"></script>
+<script src="js/sim.js?v=2"></script>
+<script src="js/judge.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/view.js?v=2"></script>
 </body>
 </html>
